@@ -1,0 +1,2505 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>InstaMerge — Instagram Collage Maker & Photo Merger</title>
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts for UI & Text Overlays -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@600;800&family=Playfair+Display:ital,wght@0,600;1,600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            studio: {
+              bg: '#09090b',
+              panel: '#121216',
+              card: '#1a1a22',
+              border: '#272732',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Custom subtle scrollbars for creator studio feel */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #121216;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #2e2e3a;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #434354;
+    }
+
+    /* Custom range slider styling */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: #272732;
+      height: 5px;
+      border-radius: 9999px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #ec4899, #6366f1);
+      cursor: pointer;
+      border: 2px solid #ffffff;
+      box-shadow: 0 0 8px rgba(236, 72, 153, 0.45);
+      transition: transform 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+
+    /* Checkered canvas backdrop for transparency / contrast */
+    .canvas-backdrop {
+      background-color: #0d0d11;
+      background-image: radial-gradient(#23232e 1px, transparent 1px);
+      background-size: 20px 20px;
+    }
+
+    /* Prevent touch scrolling while dragging photos on canvas */
+    #collageCanvas {
+      touch-action: none;
+    }
+  </style>
+</head>
+<body class="bg-studio-bg text-zinc-100 font-sans antialiased selection:bg-pink-500/30 selection:text-pink-200 overflow-x-hidden">
+
+  <!-- Hidden File Inputs -->
+  <input type="file" id="singleFileInput" accept="image/*" class="hidden" />
+  <input type="file" id="batchFileInput" accept="image/*" multiple class="hidden" />
+
+  <!-- Top Navigation Header -->
+  <header class="sticky top-0 z-30 h-14 border-b border-studio-border bg-studio-panel/90 backdrop-blur-md px-4 flex items-center justify-between">
+    <div class="flex items-center gap-2.5">
+      <div class="w-8 h-8 rounded-xl bg-gradient-to-tr from-amber-500 via-pink-500 to-indigo-500 flex items-center justify-center shadow-lg shadow-pink-500/20">
+        <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <rect x="3" y="3" width="8" height="8" rx="2"></rect>
+          <rect x="13" y="3" width="8" height="18" rx="2"></rect>
+          <rect x="3" y="13" width="8" height="8" rx="2"></rect>
+        </svg>
+      </div>
+      <div>
+        <h1 class="text-sm sm:text-base font-bold tracking-tight bg-gradient-to-r from-white to-zinc-400 bg-clip-text text-transparent">
+          InstaMerge Studio
+        </h1>
+        <p class="text-[11px] text-zinc-400 hidden sm:block leading-none">Collage Maker & Two-Photo Merger</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <button id="batchUploadBtn" class="px-3 py-1.5 rounded-lg bg-studio-card hover:bg-zinc-800 border border-studio-border text-xs font-medium text-zinc-200 flex items-center gap-1.5 transition">
+        <svg class="w-3.5 h-3.5 text-pink-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+        </svg>
+        <span class="hidden xs:inline">Batch Upload</span>
+        <span class="xs:hidden">Upload</span>
+      </button>
+
+      <button id="resetAllBtn" class="px-3 py-1.5 rounded-lg bg-studio-card hover:bg-red-500/15 hover:text-red-300 hover:border-red-500/30 border border-studio-border text-xs font-medium text-zinc-400 transition">
+        Reset
+      </button>
+
+      <button id="downloadBtn" class="px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-pink-500 to-indigo-500 hover:from-pink-400 hover:to-indigo-400 text-xs font-semibold text-white shadow-lg shadow-pink-500/20 flex items-center gap-1.5 transition active:scale-95">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+        </svg>
+        <span>Export</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Workspace Container -->
+  <div class="flex flex-col lg:flex-row min-h-[calc(100vh-3.5rem)] lg:h-[calc(100vh-3.5rem)]">
+
+    <!-- Left Controls Sidebar -->
+    <aside class="w-full lg:w-[370px] xl:w-[390px] bg-studio-panel border-b lg:border-b-0 lg:border-r border-studio-border flex flex-col lg:h-full order-2 lg:order-1">
+      <!-- Sidebar Tabs -->
+      <div class="grid grid-cols-5 border-b border-studio-border bg-studio-panel/95 sticky top-14 lg:top-0 z-20 p-1.5 gap-1">
+        <button data-tab="layout" class="tab-btn active-tab py-2 rounded-lg text-[11px] font-medium flex flex-col items-center gap-1 transition bg-studio-card text-white border border-studio-border">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="12" y1="3" x2="12" y2="21"/></svg>
+          Layout
+        </button>
+        <button data-tab="style" class="tab-btn py-2 rounded-lg text-[11px] font-medium flex flex-col items-center gap-1 transition text-zinc-400 hover:text-zinc-200 border border-transparent">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18"/></svg>
+          Style
+        </button>
+        <button data-tab="photo" class="tab-btn py-2 rounded-lg text-[11px] font-medium flex flex-col items-center gap-1 transition text-zinc-400 hover:text-zinc-200 border border-transparent">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+          Photo
+        </button>
+        <button data-tab="poll" id="pollTabBtn" class="tab-btn relative py-2 rounded-lg text-[11px] font-medium flex flex-col items-center gap-1 transition text-zinc-400 hover:text-zinc-200 border border-transparent">
+          <span id="pollStoryBadge" class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-pink-500"></span>
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><line x1="7" y1="10" x2="17" y2="10"/><line x1="7" y1="14" x2="13" y2="14"/></svg>
+          Poll
+        </button>
+        <button data-tab="text" class="tab-btn py-2 rounded-lg text-[11px] font-medium flex flex-col items-center gap-1 transition text-zinc-400 hover:text-zinc-200 border border-transparent">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 7V4h16v3M9 20h6M12 4v16"/></svg>
+          Text
+        </button>
+      </div>
+
+      <!-- Scrollable Tab Panels -->
+      <div class="p-4 space-y-5 lg:overflow-y-auto flex-1">
+
+        <!-- TAB 1: LAYOUT & FORMAT -->
+        <div id="tab-layout" class="tab-panel space-y-5">
+          <!-- Instagram Format Presets -->
+          <section>
+            <div class="flex items-center justify-between mb-2.5">
+              <h2 class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Instagram Format</h2>
+              <span id="formatDimBadge" class="text-[11px] font-mono text-pink-400 bg-pink-500/10 px-2 py-0.5 rounded-full">1080 × 1920</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2" id="formatGrid">
+              <!-- Populated by JS -->
+            </div>
+          </section>
+
+          <!-- 2-Photo Merge Modes -->
+          <section>
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2.5">2-Photo Merge Modes</h2>
+            <div class="grid grid-cols-3 gap-2" id="mergeLayoutGrid">
+              <!-- Populated by JS -->
+            </div>
+          </section>
+
+          <!-- Multi-Photo Collage Layouts -->
+          <section>
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2.5">Multi-Photo Collages</h2>
+            <div class="grid grid-cols-3 gap-2" id="collageLayoutGrid">
+              <!-- Populated by JS -->
+            </div>
+          </section>
+        </div>
+
+        <!-- TAB 2: STYLE & MERGE SETTINGS -->
+        <div id="tab-style" class="tab-panel hidden space-y-5">
+          <!-- Dynamic Merge / Split Controls (Shown when applicable) -->
+          <section id="mergeControlsSection" class="hidden p-3.5 rounded-xl bg-gradient-to-br from-pink-500/10 to-indigo-500/10 border border-pink-500/20 space-y-3.5">
+            <div class="flex items-center justify-between">
+              <h2 class="text-xs font-semibold uppercase tracking-wider text-pink-300">Merge & Split Controls</h2>
+              <span class="text-[10px] px-2 py-0.5 rounded-full bg-pink-500/20 text-pink-200">Active</span>
+            </div>
+
+            <div id="splitPosControl">
+              <div class="flex justify-between text-xs mb-1.5">
+                <span class="text-zinc-300">Split Position</span>
+                <span id="splitPosVal" class="font-mono text-zinc-400">50%</span>
+              </div>
+              <input type="range" id="splitPosSlider" min="15" max="85" value="50" class="w-full" />
+            </div>
+
+            <div id="featherControl">
+              <div class="flex justify-between text-xs mb-1.5">
+                <span class="text-zinc-300">Blend Feathering</span>
+                <span id="featherVal" class="font-mono text-zinc-400">35%</span>
+              </div>
+              <input type="range" id="featherSlider" min="0" max="100" value="35" class="w-full" />
+            </div>
+
+            <div id="pipPosControl" class="hidden">
+              <span class="text-xs text-zinc-300 block mb-2">Card Position</span>
+              <div class="grid grid-cols-5 gap-1.5">
+                <button data-pip="tl" class="pip-pos-btn py-1.5 rounded-lg bg-studio-card border border-studio-border text-[11px] hover:border-pink-400 transition">TL</button>
+                <button data-pip="tr" class="pip-pos-btn py-1.5 rounded-lg bg-studio-card border border-studio-border text-[11px] hover:border-pink-400 transition">TR</button>
+                <button data-pip="center" class="pip-pos-btn py-1.5 rounded-lg bg-studio-card border border-studio-border text-[11px] hover:border-pink-400 transition">Mid</button>
+                <button data-pip="bl" class="pip-pos-btn py-1.5 rounded-lg bg-studio-card border border-studio-border text-[11px] hover:border-pink-400 transition">BL</button>
+                <button data-pip="br" class="pip-pos-btn py-1.5 rounded-lg bg-pink-500/20 border border-pink-500 text-pink-200 text-[11px] transition">BR</button>
+              </div>
+            </div>
+          </section>
+
+          <!-- Spacing & Geometry -->
+          <section class="space-y-4">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Spacing & Corners</h2>
+
+            <div>
+              <div class="flex justify-between text-xs mb-1.5">
+                <span class="text-zinc-300">Gap / Border Spacing</span>
+                <span id="gapVal" class="font-mono text-zinc-400">12px</span>
+              </div>
+              <input type="range" id="gapSlider" min="0" max="60" value="12" class="w-full" />
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs mb-1.5">
+                <span class="text-zinc-300">Outer Padding</span>
+                <span id="paddingVal" class="font-mono text-zinc-400">20px</span>
+              </div>
+              <input type="range" id="paddingSlider" min="0" max="80" value="20" class="w-full" />
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs mb-1.5">
+                <span class="text-zinc-300">Corner Radius</span>
+                <span id="radiusVal" class="font-mono text-zinc-400">20px</span>
+              </div>
+              <input type="range" id="radiusSlider" min="0" max="80" value="20" class="w-full" />
+            </div>
+          </section>
+
+          <!-- Background Style -->
+          <section class="space-y-3">
+            <div class="flex items-center justify-between">
+              <h2 class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Background</h2>
+              <label class="flex items-center gap-1.5 cursor-pointer text-xs text-zinc-300">
+                <span>Custom</span>
+                <input type="color" id="bgColorPicker" value="#09090b" class="w-6 h-6 rounded cursor-pointer bg-transparent border-0" />
+              </label>
+            </div>
+
+            <div class="grid grid-cols-4 gap-2" id="bgSwatches">
+              <!-- Populated by JS -->
+            </div>
+          </section>
+        </div>
+
+        <!-- TAB 3: SELECTED PHOTO CONTROLS -->
+        <div id="tab-photo" class="tab-panel hidden space-y-5">
+          <div id="noSlotSelectedMsg" class="p-6 rounded-xl bg-studio-card border border-dashed border-studio-border text-center space-y-2">
+            <svg class="w-8 h-8 text-zinc-500 mx-auto" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15.042 21.672L13.684 16.6m0 0l-2.51 2.225.569-9.47 5.227 7.917-3.286-.672zM12 2.25V4.5m5.834.166l-1.591 1.591M20.25 10.5H18M7.757 14.743l-1.59 1.59M6 10.5H3.75m4.007-4.243l-1.59-1.59" />
+            </svg>
+            <p class="text-xs text-zinc-300 font-medium">Click any photo slot on the canvas</p>
+            <p class="text-[11px] text-zinc-500">Select a slot to zoom, pan, rotate, flip, swap, or apply filters.</p>
+          </div>
+
+          <div id="slotControlsPanel" class="hidden space-y-5">
+            <div class="flex items-center justify-between bg-studio-card p-3 rounded-xl border border-studio-border">
+              <div>
+                <span class="text-xs font-semibold text-white">Slot <span id="selectedSlotNum">1</span></span>
+                <p id="selectedSlotStatus" class="text-[11px] text-zinc-400">Drag on canvas to pan</p>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button id="replacePhotoBtn" class="px-2.5 py-1.5 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 text-xs font-medium transition">
+                  Replace
+                </button>
+                <button id="clearPhotoBtn" class="px-2.5 py-1.5 rounded-lg bg-red-500/15 hover:bg-red-500/25 text-red-300 text-xs font-medium transition">
+                  Clear
+                </button>
+              </div>
+            </div>
+
+            <!-- Zoom Slider -->
+            <div>
+              <div class="flex justify-between text-xs mb-1.5">
+                <span class="text-zinc-300">Zoom</span>
+                <span id="zoomVal" class="font-mono text-zinc-400">1.00×</span>
+              </div>
+              <input type="range" id="zoomSlider" min="1" max="3" step="0.02" value="1" class="w-full" />
+            </div>
+
+            <!-- Transform & Swap Actions -->
+            <div class="grid grid-cols-3 gap-2">
+              <button id="flipHBtn" class="py-2 px-2 rounded-xl bg-studio-card hover:bg-zinc-800 border border-studio-border text-xs font-medium flex flex-col items-center gap-1 transition">
+                <svg class="w-4 h-4 text-zinc-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 3v18M8 7l-5 5 5 5V7zM16 7l5 5-5 5V7z"/></svg>
+                Flip H
+              </button>
+              <button id="rotateBtn" class="py-2 px-2 rounded-xl bg-studio-card hover:bg-zinc-800 border border-studio-border text-xs font-medium flex flex-col items-center gap-1 transition">
+                <svg class="w-4 h-4 text-zinc-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 12a9 9 0 11-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>
+                Rotate 90°
+              </button>
+              <button id="swapSlotBtn" class="py-2 px-2 rounded-xl bg-studio-card hover:bg-zinc-800 border border-studio-border text-xs font-medium flex flex-col items-center gap-1 transition">
+                <svg class="w-4 h-4 text-pink-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4"/></svg>
+                Swap
+              </button>
+            </div>
+
+            <!-- Quick Filters -->
+            <div>
+              <h3 class="text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2.5">Photo Filter</h3>
+              <div class="grid grid-cols-3 gap-2" id="filterGrid">
+                <!-- Populated by JS -->
+              </div>
+            </div>
+
+            <button id="resetSlotTransformBtn" class="w-full py-2 rounded-lg bg-studio-card hover:bg-zinc-800 border border-studio-border text-xs text-zinc-400 hover:text-white transition">
+              Reset Position & Zoom
+            </button>
+          </div>
+        </div>
+
+        <!-- TAB 4: STORY POLL & SAFE ZONES -->
+        <div id="tab-poll" class="tab-panel hidden space-y-5">
+          <!-- IG Story Safe-Zone Overlay Toggle -->
+          <section class="p-3.5 rounded-xl bg-studio-card border border-studio-border space-y-2">
+            <div class="flex items-center justify-between">
+              <div>
+                <h2 class="text-xs font-semibold text-white">IG Story Safe Zones</h2>
+                <p class="text-[11px] text-zinc-400">Preview top & bottom UI bars (never exported)</p>
+              </div>
+              <label class="relative inline-flex items-center cursor-pointer">
+                <input type="checkbox" id="safeZoneToggle" class="sr-only peer" />
+                <div class="w-9 h-5 bg-zinc-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-indigo-500"></div>
+              </label>
+            </div>
+          </section>
+
+          <!-- Story Poll Master Toggle -->
+          <section class="space-y-4">
+            <div class="flex items-center justify-between">
+              <div>
+                <h2 class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Story Poll Sticker</h2>
+                <p class="text-[11px] text-zinc-500">Drag directly on canvas to position</p>
+              </div>
+              <label class="relative inline-flex items-center cursor-pointer">
+                <input type="checkbox" id="pollToggle" class="sr-only peer" />
+                <div class="w-9 h-5 bg-zinc-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-pink-500"></div>
+              </label>
+            </div>
+
+            <div id="pollControlsWrap" class="space-y-5 opacity-50 pointer-events-none transition">
+              <!-- Export Mode Selector -->
+              <div class="space-y-2">
+                <label class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 block">Export Mode</label>
+                <div class="grid grid-cols-1 gap-1.5">
+                  <button data-pollmode="guide" class="poll-mode-btn p-2.5 rounded-xl border text-left transition bg-pink-500/15 border-pink-500 text-white">
+                    <div class="text-xs font-semibold">Placement Guide Only (Do Not Export)</div>
+                    <div class="text-[10px] text-zinc-300">Frame photos around IG's native interactive poll</div>
+                  </button>
+                  <button data-pollmode="bake" class="poll-mode-btn p-2.5 rounded-xl border text-left transition bg-studio-card border-studio-border text-zinc-300 hover:border-zinc-600">
+                    <div class="text-xs font-semibold">Bake Into Image (Include in Export)</div>
+                    <div class="text-[10px] text-zinc-400">Render styled poll graphic into downloaded file</div>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Quick Location Presets -->
+              <div class="space-y-2">
+                <label class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 block">Quick Location</label>
+                <div class="grid grid-cols-5 gap-1.5">
+                  <button data-pollpos="top" class="poll-pos-btn py-1.5 rounded-lg bg-studio-card border border-studio-border text-[10px] font-medium text-zinc-300 hover:border-pink-400 transition">Top</button>
+                  <button data-pollpos="upper" class="poll-pos-btn py-1.5 rounded-lg bg-studio-card border border-studio-border text-[10px] font-medium text-zinc-300 hover:border-pink-400 transition">Upper</button>
+                  <button data-pollpos="center" class="poll-pos-btn py-1.5 rounded-lg bg-studio-card border border-studio-border text-[10px] font-medium text-zinc-300 hover:border-pink-400 transition">Center</button>
+                  <button data-pollpos="lower" class="poll-pos-btn py-1.5 rounded-lg bg-pink-500/20 border border-pink-500 text-[10px] font-medium text-pink-200 transition">Lower</button>
+                  <button data-pollpos="bottom" class="poll-pos-btn py-1.5 rounded-lg bg-studio-card border border-studio-border text-[10px] font-medium text-zinc-300 hover:border-pink-400 transition">Safe Bot</button>
+                </div>
+              </div>
+
+              <!-- Fine-Tune Sliders -->
+              <div class="space-y-3">
+                <div class="grid grid-cols-2 gap-3">
+                  <div>
+                    <div class="flex justify-between text-[11px] mb-1">
+                      <span class="text-zinc-300">X Pos</span>
+                      <span id="pollXVal" class="font-mono text-zinc-400">50%</span>
+                    </div>
+                    <input type="range" id="pollXSlider" min="15" max="85" value="50" class="w-full" />
+                  </div>
+                  <div>
+                    <div class="flex justify-between text-[11px] mb-1">
+                      <span class="text-zinc-300">Y Pos</span>
+                      <span id="pollYVal" class="font-mono text-zinc-400">63%</span>
+                    </div>
+                    <input type="range" id="pollYSlider" min="14" max="86" value="63" class="w-full" />
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                  <div>
+                    <div class="flex justify-between text-[11px] mb-1">
+                      <span class="text-zinc-300">Width</span>
+                      <span id="pollScaleVal" class="font-mono text-zinc-400">74%</span>
+                    </div>
+                    <input type="range" id="pollScaleSlider" min="45" max="92" value="74" class="w-full" />
+                  </div>
+                  <div>
+                    <div class="flex justify-between text-[11px] mb-1">
+                      <span class="text-zinc-300">Rotation</span>
+                      <span id="pollRotVal" class="font-mono text-zinc-400">0°</span>
+                    </div>
+                    <input type="range" id="pollRotSlider" min="-25" max="25" value="0" class="w-full" />
+                  </div>
+                </div>
+
+                <div>
+                  <div class="flex justify-between text-[11px] mb-1">
+                    <span class="text-zinc-300">Opacity</span>
+                    <span id="pollOpacityVal" class="font-mono text-zinc-400">100%</span>
+                  </div>
+                  <input type="range" id="pollOpacitySlider" min="25" max="100" value="100" class="w-full" />
+                </div>
+              </div>
+
+              <!-- Visual Style Selector -->
+              <div class="space-y-2">
+                <label class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 block">Poll Style</label>
+                <div class="grid grid-cols-2 gap-1.5">
+                  <button data-pollstyle="classic" class="poll-style-btn py-2 rounded-lg bg-pink-500/20 border border-pink-500 text-xs font-medium text-pink-200 transition">IG Classic</button>
+                  <button data-pollstyle="dark" class="poll-style-btn py-2 rounded-lg bg-studio-card border border-studio-border text-xs font-medium text-zinc-300 hover:border-zinc-600 transition">IG Dark</button>
+                  <button data-pollstyle="glass" class="poll-style-btn py-2 rounded-lg bg-studio-card border border-studio-border text-xs font-medium text-zinc-300 hover:border-zinc-600 transition">Glass</button>
+                  <button data-pollstyle="outline" class="poll-style-btn py-2 rounded-lg bg-studio-card border border-studio-border text-xs font-medium text-zinc-300 hover:border-zinc-600 transition">Outline Guide</button>
+                </div>
+              </div>
+
+              <!-- Question & Options Editor -->
+              <div class="space-y-2.5">
+                <label class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 block">Question (Optional)</label>
+                <input type="text" id="pollQuestionInput" value="Which one? 🔥" placeholder="Leave empty to hide header" class="w-full px-3 py-2 rounded-xl bg-studio-card border border-studio-border text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-pink-500" />
+
+                <div class="flex items-center justify-between pt-1">
+                  <label class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">Options (2–4)</label>
+                  <button id="addPollOptionBtn" class="text-[11px] font-medium text-pink-400 hover:text-pink-300 transition">+ Add Option</button>
+                </div>
+
+                <!-- Quick Option Presets -->
+                <div class="flex flex-wrap gap-1.5">
+                  <button data-optpreset="Left|Right" class="poll-opt-preset px-2 py-1 rounded-md bg-studio-card hover:bg-zinc-800 border border-studio-border text-[10px] text-zinc-300 transition">Left / Right</button>
+                  <button data-optpreset="Top|Bottom" class="poll-opt-preset px-2 py-1 rounded-md bg-studio-card hover:bg-zinc-800 border border-studio-border text-[10px] text-zinc-300 transition">Top / Bottom</button>
+                  <button data-optpreset="Yes|No" class="poll-opt-preset px-2 py-1 rounded-md bg-studio-card hover:bg-zinc-800 border border-studio-border text-[10px] text-zinc-300 transition">Yes / No</button>
+                  <button data-optpreset="Option A|Option B" class="poll-opt-preset px-2 py-1 rounded-md bg-studio-card hover:bg-zinc-800 border border-studio-border text-[10px] text-zinc-300 transition">A / B</button>
+                </div>
+
+                <div id="pollOptionsList" class="space-y-2">
+                  <!-- Populated by JS -->
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- TAB 5: TEXT OVERLAY & EXPORT -->
+        <div id="tab-text" class="tab-panel hidden space-y-5">
+          <!-- Text Overlay -->
+          <section class="space-y-3.5">
+            <div class="flex items-center justify-between">
+              <h2 class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Text Overlay</h2>
+              <label class="relative inline-flex items-center cursor-pointer">
+                <input type="checkbox" id="textToggle" class="sr-only peer" />
+                <div class="w-9 h-5 bg-zinc-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-pink-500"></div>
+              </label>
+            </div>
+
+            <div id="textControlsWrap" class="space-y-3.5 opacity-50 pointer-events-none transition">
+              <input type="text" id="overlayTextInput" placeholder="e.g. Summer Vibes • @yourhandle" value="Captured Moments" class="w-full px-3 py-2 rounded-xl bg-studio-card border border-studio-border text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-pink-500" />
+
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="text-[11px] text-zinc-400 block mb-1">Font Family</label>
+                  <select id="overlayFontSelect" class="w-full px-2.5 py-2 rounded-lg bg-studio-card border border-studio-border text-xs text-white focus:outline-none focus:border-pink-500">
+                    <option value="Inter">Inter (Clean)</option>
+                    <option value="Playfair Display">Playfair (Editorial)</option>
+                    <option value="Montserrat">Montserrat (Bold)</option>
+                    <option value="Space Grotesk">Space Grotesk</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="text-[11px] text-zinc-400 block mb-1">Text Color</label>
+                  <div class="flex items-center gap-2 bg-studio-card border border-studio-border rounded-lg px-2.5 py-1.5">
+                    <input type="color" id="overlayColorPicker" value="#ffffff" class="w-5 h-5 rounded cursor-pointer bg-transparent border-0" />
+                    <span id="overlayColorHex" class="text-xs font-mono text-zinc-300">#FFFFFF</span>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <div class="flex justify-between text-xs mb-1">
+                  <span class="text-zinc-300">Font Size</span>
+                  <span id="overlaySizeVal" class="font-mono text-zinc-400">64px</span>
+                </div>
+                <input type="range" id="overlaySizeSlider" min="24" max="140" value="64" class="w-full" />
+              </div>
+
+              <div>
+                <label class="text-[11px] text-zinc-400 block mb-1.5">Vertical Position</label>
+                <div class="grid grid-cols-3 gap-1.5">
+                  <button data-textpos="top" class="text-pos-btn py-1.5 rounded-lg bg-studio-card border border-studio-border text-xs text-zinc-300 hover:border-pink-400 transition">Top</button>
+                  <button data-textpos="center" class="text-pos-btn py-1.5 rounded-lg bg-studio-card border border-studio-border text-xs text-zinc-300 hover:border-pink-400 transition">Center</button>
+                  <button data-textpos="bottom" class="text-pos-btn py-1.5 rounded-lg bg-pink-500/20 border border-pink-500 text-xs text-pink-200 transition">Bottom</button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <hr class="border-studio-border" />
+
+          <!-- Export Settings -->
+          <section class="space-y-3.5">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Export Settings</h2>
+            <div class="grid grid-cols-2 gap-2">
+              <button data-exportfmt="png" class="export-fmt-btn py-2 rounded-xl bg-pink-500/20 border border-pink-500 text-xs font-semibold text-pink-200 transition">
+                PNG (Lossless)
+              </button>
+              <button data-exportfmt="jpeg" class="export-fmt-btn py-2 rounded-xl bg-studio-card border border-studio-border text-xs font-medium text-zinc-300 hover:border-zinc-600 transition">
+                JPG (Smaller)
+              </button>
+            </div>
+
+            <div id="jpgQualityWrap" class="hidden">
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-zinc-300">JPG Quality</span>
+                <span id="jpgQualityVal" class="font-mono text-zinc-400">92%</span>
+              </div>
+              <input type="range" id="jpgQualitySlider" min="50" max="100" value="92" class="w-full" />
+            </div>
+
+            <button id="downloadBtnSidebar" class="w-full py-3 rounded-xl bg-gradient-to-r from-pink-500 to-indigo-500 hover:from-pink-400 hover:to-indigo-400 text-sm font-semibold text-white shadow-lg shadow-pink-500/20 flex items-center justify-center gap-2 transition active:scale-[0.98]">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+              </svg>
+              Download Collage
+            </button>
+          </section>
+        </div>
+
+      </div>
+    </aside>
+
+    <!-- Right Live Canvas Preview Area -->
+    <main class="flex-1 canvas-backdrop flex flex-col items-center justify-center p-4 sm:p-6 lg:p-8 relative order-1 lg:order-2 min-h-[55vh] lg:min-h-0 overflow-hidden">
+
+      <!-- Swap Mode Banner -->
+      <div id="swapBanner" class="hidden absolute top-4 left-1/2 -translate-x-1/2 z-20 px-4 py-2 rounded-full bg-pink-500 text-white text-xs font-semibold shadow-xl flex items-center gap-2">
+        <span>Click another photo slot to swap</span>
+        <button id="cancelSwapBtn" class="underline text-pink-100 hover:text-white">Cancel</button>
+      </div>
+
+      <!-- Canvas Wrapper (Maintains Aspect Ratio & Fits Viewport) -->
+      <div id="canvasContainer" class="relative flex items-center justify-center w-full h-full max-h-[70vh] lg:max-h-[calc(100vh-7.5rem)]">
+        <canvas
+          id="collageCanvas"
+          class="max-w-full max-h-full w-auto h-auto rounded-xl shadow-2xl shadow-black/70 ring-1 ring-white/10 cursor-pointer transition-shadow"
+        ></canvas>
+      </div>
+
+      <!-- Bottom Helper Bar -->
+      <div class="mt-3 flex flex-wrap items-center justify-center gap-3 text-[11px] text-zinc-400">
+        <span class="flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-pink-500"></span>
+          Click slot to upload or select
+        </span>
+        <span class="hidden sm:inline text-zinc-600">•</span>
+        <span class="flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-indigo-400"></span>
+          Drag inside slot to reposition
+        </span>
+        <span class="hidden sm:inline text-zinc-600">•</span>
+        <span class="hidden sm:flex items-center gap-1.5">
+          Drag & drop files directly onto canvas
+        </span>
+      </div>
+    </main>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 translate-y-20 opacity-0 transition-all duration-300 pointer-events-none px-4 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700 text-xs font-medium text-white shadow-2xl flex items-center gap-2">
+    <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+    <span id="toastMsg">Saved!</span>
+  </div>
+
+  <!-- Custom Reset Confirmation Modal (No native confirm()) -->
+  <div id="resetModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="bg-studio-panel border border-studio-border rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-4">
+      <div class="space-y-1">
+        <h3 class="text-base font-semibold text-white">Reset Studio?</h3>
+        <p class="text-xs text-zinc-400">This will clear all uploaded photos, text overlays, and restore default styling.</p>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button id="cancelResetBtn" class="px-3.5 py-2 rounded-lg bg-studio-card hover:bg-zinc-800 text-xs font-medium text-zinc-300 transition">Cancel</button>
+        <button id="confirmResetBtn" class="px-3.5 py-2 rounded-lg bg-red-500 hover:bg-red-400 text-xs font-semibold text-white transition">Reset All</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Export Ready Modal (Sandbox / Mobile Fallback & Preview) -->
+  <div id="exportModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+    <div class="bg-studio-panel border border-studio-border rounded-2xl max-w-lg w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+      <!-- Modal Header -->
+      <div class="px-5 py-3.5 border-b border-studio-border flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-sm shadow-emerald-400/50"></span>
+          <h3 class="text-sm font-semibold text-white">Export Ready</h3>
+          <span id="exportMetaBadge" class="text-[11px] font-mono text-pink-300 bg-pink-500/15 border border-pink-500/30 px-2 py-0.5 rounded-full">1080 × 1920</span>
+        </div>
+        <button id="closeExportModalBtn" class="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-studio-card transition" aria-label="Close modal">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="p-5 overflow-y-auto space-y-4 flex-1">
+        <!-- Fallback Tip Banner -->
+        <div class="p-3 rounded-xl bg-indigo-500/10 border border-indigo-500/25 text-xs text-indigo-200 leading-relaxed flex items-start gap-2.5">
+          <svg class="w-4 h-4 text-indigo-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <span>If your browser or preview window blocked the automatic download, <strong>right-click</strong> (or <strong>long-press</strong> on mobile) the image below and select <strong>Save Image As...</strong></span>
+        </div>
+
+        <!-- High-Res Preview Image -->
+        <div class="canvas-backdrop rounded-xl border border-studio-border p-3 flex items-center justify-center">
+          <img id="exportPreviewImg" alt="Exported Instagram Collage" class="max-h-[44vh] max-w-full w-auto h-auto rounded-lg shadow-xl ring-1 ring-white/10 select-auto" />
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <button id="exportDownloadAgainBtn" class="py-2.5 px-3 rounded-xl bg-gradient-to-r from-pink-500 to-indigo-500 hover:from-pink-400 hover:to-indigo-400 text-xs font-semibold text-white shadow-lg shadow-pink-500/20 flex items-center justify-center gap-1.5 transition active:scale-95">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            Download Again
+          </button>
+          <button id="exportCopyBtn" class="py-2.5 px-3 rounded-xl bg-studio-card hover:bg-zinc-800 border border-studio-border text-xs font-medium text-zinc-200 flex items-center justify-center gap-1.5 transition active:scale-95">
+            <svg class="w-3.5 h-3.5 text-pink-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+            </svg>
+            Copy Image
+          </button>
+          <button id="exportNewTabBtn" class="py-2.5 px-3 rounded-xl bg-studio-card hover:bg-zinc-800 border border-studio-border text-xs font-medium text-zinc-200 flex items-center justify-center gap-1.5 transition active:scale-95">
+            <svg class="w-3.5 h-3.5 text-indigo-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+            </svg>
+            Open New Tab
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * InstaMerge Studio — Vanilla JS + HTML5 Canvas Engine
+     * Full native 1080px Instagram resolution rendering with live interactive editing.
+     */
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // 1. CONFIGURATION & PRESETS
+      // =========================================================================
+
+      const FORMATS = [
+        { id: 'story', label: 'Story / Reel', ratio: '9:16', width: 1080, height: 1920, filename: 'ig-story-collage' },
+        { id: 'portrait', label: 'Portrait Post', ratio: '4:5', width: 1080, height: 1350, filename: 'ig-portrait-collage' },
+        { id: 'square', label: 'Square Post', ratio: '1:1', width: 1080, height: 1080, filename: 'ig-square-collage' },
+        { id: 'landscape', label: 'Landscape', ratio: '1.91:1', width: 1080, height: 566, filename: 'ig-landscape-collage' },
+      ];
+
+      const LAYOUTS = [
+        // 2-Photo Merge Modes
+        {
+          id: '2-h', name: 'Side by Side', group: 'merge', slots: 2, hasSplit: true,
+          svg: `<rect x="2" y="2" width="12" height="24" rx="2"/><rect x="16" y="2" width="12" height="24" rx="2"/>`
+        },
+        {
+          id: '2-v', name: 'Top & Bottom', group: 'merge', slots: 2, hasSplit: true,
+          svg: `<rect x="2" y="2" width="26" height="11" rx="2"/><rect x="2" y="15" width="26" height="11" rx="2"/>`
+        },
+        {
+          id: '2-fade-h', name: 'Fade Horiz.', group: 'merge', slots: 2, hasSplit: true, hasFeather: true,
+          svg: `<defs><linearGradient id="fh" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="currentColor" stop-opacity="0.9"/><stop offset="50%" stop-color="currentColor" stop-opacity="0.25"/><stop offset="100%" stop-color="currentColor" stop-opacity="0.9"/></linearGradient></defs><rect x="2" y="2" width="26" height="24" rx="2" fill="url(#fh)"/>`
+        },
+        {
+          id: '2-fade-v', name: 'Fade Vert.', group: 'merge', slots: 2, hasSplit: true, hasFeather: true,
+          svg: `<defs><linearGradient id="fv" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="currentColor" stop-opacity="0.9"/><stop offset="50%" stop-color="currentColor" stop-opacity="0.25"/><stop offset="100%" stop-color="currentColor" stop-opacity="0.9"/></linearGradient></defs><rect x="2" y="2" width="26" height="24" rx="2" fill="url(#fv)"/>`
+        },
+        {
+          id: '2-diag', name: 'Diagonal Split', group: 'merge', slots: 2, hasSplit: true,
+          svg: `<polygon points="2,2 22,2 8,26 2,26"/><polygon points="24,2 28,2 28,26 10,26"/>`
+        },
+        {
+          id: '2-pip', name: 'Pic-in-Pic', group: 'merge', slots: 2, hasPip: true,
+          svg: `<rect x="2" y="2" width="26" height="24" rx="2" opacity="0.45"/><rect x="14" y="12" width="12" height="12" rx="2"/>`
+        },
+        // Multi-Photo Collages
+        {
+          id: '3-top', name: '1 Top + 2 Bot', group: 'collage', slots: 3,
+          svg: `<rect x="2" y="2" width="26" height="11" rx="2"/><rect x="2" y="15" width="12" height="11" rx="2"/><rect x="16" y="15" width="12" height="11" rx="2"/>`
+        },
+        {
+          id: '3-left', name: '1 Left + 2 Rgt', group: 'collage', slots: 3,
+          svg: `<rect x="2" y="2" width="13" height="24" rx="2"/><rect x="17" y="2" width="11" height="11" rx="2"/><rect x="17" y="15" width="11" height="11" rx="2"/>`
+        },
+        {
+          id: '3-strips', name: '3 Strips', group: 'collage', slots: 3,
+          svg: `<rect x="2" y="2" width="26" height="6.5" rx="1.5"/><rect x="2" y="10.7" width="26" height="6.5" rx="1.5"/><rect x="2" y="19.5" width="26" height="6.5" rx="1.5"/>`
+        },
+        {
+          id: '4-grid', name: '2×2 Grid', group: 'collage', slots: 4,
+          svg: `<rect x="2" y="2" width="12" height="11" rx="2"/><rect x="16" y="2" width="12" height="11" rx="2"/><rect x="2" y="15" width="12" height="11" rx="2"/><rect x="16" y="15" width="12" height="11" rx="2"/>`
+        },
+        {
+          id: '4-feature', name: '1 Large + 3', group: 'collage', slots: 4,
+          svg: `<rect x="2" y="2" width="26" height="14" rx="2"/><rect x="2" y="18" width="7.5" height="8" rx="1.5"/><rect x="11.2" y="18" width="7.5" height="8" rx="1.5"/><rect x="20.5" y="18" width="7.5" height="8" rx="1.5"/>`
+        },
+        {
+          id: '6-grid', name: '2×3 Grid', group: 'collage', slots: 6,
+          svg: `<rect x="2" y="2" width="12" height="6.5" rx="1.5"/><rect x="16" y="2" width="12" height="6.5" rx="1.5"/><rect x="2" y="10.7" width="12" height="6.5" rx="1.5"/><rect x="16" y="10.7" width="12" height="6.5" rx="1.5"/><rect x="2" y="19.5" width="12" height="6.5" rx="1.5"/><rect x="16" y="19.5" width="12" height="6.5" rx="1.5"/>`
+        }
+      ];
+
+      const BG_SWATCHES = [
+        { id: 'black', label: 'Jet Black', type: 'solid', value: '#09090b', css: '#09090b' },
+        { id: 'white', label: 'Pure White', type: 'solid', value: '#ffffff', css: '#ffffff' },
+        { id: 'cream', label: 'Soft Cream', type: 'solid', value: '#f8f4ec', css: '#f8f4ec' },
+        { id: 'gray', label: 'Warm Gray', type: 'solid', value: '#27272a', css: '#27272a' },
+        { id: 'sunset', label: 'Sunset', type: 'gradient', colors: ['#f97316', '#ec4899', '#8b5cf6'], css: 'linear-gradient(135deg, #f97316, #ec4899, #8b5cf6)' },
+        { id: 'ocean', label: 'Ocean', type: 'gradient', colors: ['#06b6d4', '#3b82f6', '#4f46e5'], css: 'linear-gradient(135deg, #06b6d4, #3b82f6, #4f46e5)' },
+        { id: 'midnight', label: 'Midnight', type: 'gradient', colors: ['#0f172a', '#312e81', '#1e1b4b'], css: 'linear-gradient(135deg, #0f172a, #312e81, #1e1b4b)' },
+        { id: 'berry', label: 'Berry', type: 'gradient', colors: ['#be123c', '#9333ea', '#3b0764'], css: 'linear-gradient(135deg, #be123c, #9333ea, #3b0764)' },
+      ];
+
+      const FILTERS = [
+        { id: 'none', label: 'None', css: 'none' },
+        { id: 'vivid', label: 'Vivid', css: 'saturate(1.45) contrast(1.08)' },
+        { id: 'bw', label: 'B&W', css: 'grayscale(1) contrast(1.15)' },
+        { id: 'warm', label: 'Warm', css: 'sepia(0.28) saturate(1.25) brightness(1.04)' },
+        { id: 'cool', label: 'Cool', css: 'hue-rotate(12deg) saturate(1.1) brightness(1.03)' },
+        { id: 'vintage', label: 'Vintage', css: 'sepia(0.42) contrast(0.92) brightness(1.05)' },
+        { id: 'contrast', label: 'Contrast', css: 'contrast(1.28) saturate(1.08)' },
+      ];
+
+      // =========================================================================
+      // 2. APPLICATION STATE
+      // =========================================================================
+
+      function createEmptySlot() {
+        return {
+          img: null,
+          zoom: 1,
+          panX: 0,
+          panY: 0,
+          rotation: 0,
+          flipH: false,
+          filter: 'none'
+        };
+      }
+
+      const state = {
+        formatId: 'story',
+        layoutId: '2-fade-v',
+        gap: 12,
+        padding: 20,
+        radius: 20,
+        splitPos: 50,
+        feather: 35,
+        pipPos: 'br',
+        bg: BG_SWATCHES[0],
+        slots: Array.from({ length: 6 }, createEmptySlot),
+        selectedSlot: null,
+        swapSourceSlot: null,
+        showSafeZones: false,
+        poll: {
+          enabled: false,
+          exportMode: 'guide', // 'guide' | 'bake'
+          style: 'classic',    // 'classic' | 'dark' | 'glass' | 'outline'
+          x: 50,               // % of canvas width
+          y: 63,               // % of canvas height
+          scale: 74,           // % of canvas width
+          rotation: 0,         // degrees (-25 to +25)
+          opacity: 100,        // % (25 to 100)
+          question: 'Which one? 🔥',
+          options: ['Left', 'Right']
+        },
+        textOverlay: {
+          enabled: false,
+          text: 'Captured Moments',
+          font: 'Inter',
+          size: 64,
+          color: '#ffffff',
+          position: 'bottom'
+        },
+        exportFormat: 'png',
+        jpgQuality: 92
+      };
+
+      // Offscreen canvas for seamless fade alpha masking
+      const offscreenCanvas = document.createElement('canvas');
+      const offscreenCtx = offscreenCanvas.getContext('2d');
+
+      // DOM References
+      const canvas = document.getElementById('collageCanvas');
+      const ctx = canvas.getContext('2d');
+      const singleFileInput = document.getElementById('singleFileInput');
+      const batchFileInput = document.getElementById('batchFileInput');
+
+      // Pointer drag state for panning photos & dragging poll sticker
+      let isDragging = false;
+      let isDraggingPoll = false;
+      let dragMoved = false;
+      let dragStartX = 0;
+      let dragStartY = 0;
+      let dragSlotIndex = null;
+      let initialPanX = 0;
+      let initialPanY = 0;
+      let initialPollX = 50;
+      let initialPollY = 63;
+      let pollSnapX = false;
+      let pollSnapY = false;
+      let lastPollBounds = null;
+      let pendingUploadSlot = null;
+
+      // =========================================================================
+      // 3. GEOMETRY & SLOT RECT CALCULATOR
+      // =========================================================================
+
+      function getCurrentFormat() {
+        return FORMATS.find(f => f.id === state.formatId) || FORMATS[0];
+      }
+
+      function getCurrentLayout() {
+        return LAYOUTS.find(l => l.id === state.layoutId) || LAYOUTS[0];
+      }
+
+      /**
+       * Computes bounding boxes and optional clip polygons for each slot
+       * in full native canvas coordinates.
+       */
+      function computeSlotGeometries(W, H) {
+        const pad = state.padding;
+        const gap = state.gap;
+        const innerX = pad;
+        const innerY = pad;
+        const innerW = Math.max(10, W - pad * 2);
+        const innerH = Math.max(10, H - pad * 2);
+        const splitRatio = state.splitPos / 100;
+
+        switch (state.layoutId) {
+          case '2-h': {
+            const w1 = (innerW - gap) * splitRatio;
+            const w2 = (innerW - gap) - w1;
+            return [
+              { x: innerX, y: innerY, w: w1, h: innerH },
+              { x: innerX + w1 + gap, y: innerY, w: w2, h: innerH }
+            ];
+          }
+          case '2-v': {
+            const h1 = (innerH - gap) * splitRatio;
+            const h2 = (innerH - gap) - h1;
+            return [
+              { x: innerX, y: innerY, w: innerW, h: h1 },
+              { x: innerX, y: innerY + h1 + gap, w: innerW, h: h2 }
+            ];
+          }
+          case '2-fade-h': {
+            // Both slots span the full inner area for seamless blending,
+            // with hit-test zones divided at splitRatio.
+            const splitX = innerX + innerW * splitRatio;
+            return [
+              { x: innerX, y: innerY, w: innerW, h: innerH, hitRect: { x: innerX, y: innerY, w: splitX - innerX, h: innerH } },
+              { x: innerX, y: innerY, w: innerW, h: innerH, hitRect: { x: splitX, y: innerY, w: innerX + innerW - splitX, h: innerH } }
+            ];
+          }
+          case '2-fade-v': {
+            const splitY = innerY + innerH * splitRatio;
+            return [
+              { x: innerX, y: innerY, w: innerW, h: innerH, hitRect: { x: innerX, y: innerY, w: innerW, h: splitY - innerY } },
+              { x: innerX, y: innerY, w: innerW, h: innerH, hitRect: { x: innerX, y: splitY, w: innerW, h: innerY + innerH - splitY } }
+            ];
+          }
+          case '2-diag': {
+            // Diagonal split shifted by splitRatio
+            const offset = (splitRatio - 0.5) * innerW * 0.8;
+            const topX = Math.max(innerX + 20, Math.min(innerX + innerW - 20, innerX + innerW * 0.65 + offset));
+            const botX = Math.max(innerX + 20, Math.min(innerX + innerW - 20, innerX + innerW * 0.35 + offset));
+            return [
+              {
+                x: innerX, y: innerY, w: innerW, h: innerH,
+                poly: [
+                  [innerX, innerY],
+                  [topX, innerY],
+                  [botX, innerY + innerH],
+                  [innerX, innerY + innerH]
+                ]
+              },
+              {
+                x: innerX, y: innerY, w: innerW, h: innerH,
+                poly: [
+                  [topX, innerY],
+                  [innerX + innerW, innerY],
+                  [innerX + innerW, innerY + innerH],
+                  [botX, innerY + innerH]
+                ]
+              }
+            ];
+          }
+          case '2-pip': {
+            const pipW = innerW * 0.44;
+            const pipH = Math.min(innerH * 0.44, pipW * 1.25);
+            const margin = Math.max(28, gap * 1.5);
+            let px = innerX + innerW - pipW - margin;
+            let py = innerY + innerH - pipH - margin;
+            if (state.pipPos === 'tl') { px = innerX + margin; py = innerY + margin; }
+            else if (state.pipPos === 'tr') { px = innerX + innerW - pipW - margin; py = innerY + margin; }
+            else if (state.pipPos === 'bl') { px = innerX + margin; py = innerY + innerH - pipH - margin; }
+            else if (state.pipPos === 'center') { px = innerX + (innerW - pipW) / 2; py = innerY + (innerH - pipH) / 2; }
+            return [
+              { x: innerX, y: innerY, w: innerW, h: innerH },
+              { x: px, y: py, w: pipW, h: pipH, isPip: true }
+            ];
+          }
+          case '3-top': {
+            const h1 = (innerH - gap) / 2;
+            const w2 = (innerW - gap) / 2;
+            return [
+              { x: innerX, y: innerY, w: innerW, h: h1 },
+              { x: innerX, y: innerY + h1 + gap, w: w2, h: h1 },
+              { x: innerX + w2 + gap, y: innerY + h1 + gap, w: w2, h: h1 }
+            ];
+          }
+          case '3-left': {
+            const w1 = (innerW - gap) / 2;
+            const h2 = (innerH - gap) / 2;
+            return [
+              { x: innerX, y: innerY, w: w1, h: innerH },
+              { x: innerX + w1 + gap, y: innerY, w: w1, h: h2 },
+              { x: innerX + w1 + gap, y: innerY + h2 + gap, w: w1, h: h2 }
+            ];
+          }
+          case '3-strips': {
+            const h = (innerH - gap * 2) / 3;
+            return [
+              { x: innerX, y: innerY, w: innerW, h },
+              { x: innerX, y: innerY + h + gap, w: innerW, h },
+              { x: innerX, y: innerY + (h + gap) * 2, w: innerW, h }
+            ];
+          }
+          case '4-grid': {
+            const w = (innerW - gap) / 2;
+            const h = (innerH - gap) / 2;
+            return [
+              { x: innerX, y: innerY, w, h },
+              { x: innerX + w + gap, y: innerY, w, h },
+              { x: innerX, y: innerY + h + gap, w, h },
+              { x: innerX + w + gap, y: innerY + h + gap, w, h }
+            ];
+          }
+          case '4-feature': {
+            const topH = (innerH - gap) * 0.62;
+            const botH = (innerH - gap) - topH;
+            const botW = (innerW - gap * 2) / 3;
+            return [
+              { x: innerX, y: innerY, w: innerW, h: topH },
+              { x: innerX, y: innerY + topH + gap, w: botW, h: botH },
+              { x: innerX + botW + gap, y: innerY + topH + gap, w: botW, h: botH },
+              { x: innerX + (botW + gap) * 2, y: innerY + topH + gap, w: botW, h: botH }
+            ];
+          }
+          case '6-grid': {
+            const w = (innerW - gap) / 2;
+            const h = (innerH - gap * 2) / 3;
+            const rects = [];
+            for (let r = 0; r < 3; r++) {
+              for (let c = 0; c < 2; c++) {
+                rects.push({ x: innerX + c * (w + gap), y: innerY + r * (h + gap), w, h });
+              }
+            }
+            return rects;
+          }
+          default:
+            return [];
+        }
+      }
+
+      // =========================================================================
+      // 4. CANVAS RENDERING ENGINE
+      // =========================================================================
+
+      function traceRoundedRect(c, x, y, w, h, r) {
+        const radius = Math.min(r, w / 2, h / 2);
+        c.beginPath();
+        c.moveTo(x + radius, y);
+        c.lineTo(x + w - radius, y);
+        c.quadraticCurveTo(x + w, y, x + w, y + radius);
+        c.lineTo(x + w, y + h - radius);
+        c.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+        c.lineTo(x + radius, y + h);
+        c.quadraticCurveTo(x, y + h, x, y + h - radius);
+        c.lineTo(x, y + radius);
+        c.quadraticCurveTo(x, y, x + radius, y);
+        c.closePath();
+      }
+
+      function tracePolygon(c, points) {
+        c.beginPath();
+        points.forEach((pt, idx) => {
+          if (idx === 0) c.moveTo(pt[0], pt[1]);
+          else c.lineTo(pt[0], pt[1]);
+        });
+        c.closePath();
+      }
+
+      function drawBackground(c, W, H) {
+        if (state.bg.type === 'gradient') {
+          const grad = c.createLinearGradient(0, 0, W, H);
+          const cols = state.bg.colors;
+          cols.forEach((col, i) => grad.addColorStop(i / (cols.length - 1), col));
+          c.fillStyle = grad;
+        } else {
+          c.fillStyle = state.bg.value;
+        }
+        c.fillRect(0, 0, W, H);
+      }
+
+      /**
+       * Draws a single photo into a target bounding box with cover-fit,
+       * zoom, pan, rotation, horizontal flip, and CSS filter.
+       */
+      function drawPhotoInRect(c, slot, rect) {
+        if (!slot.img) return;
+        const img = slot.img;
+        const isRotated90 = Math.abs(slot.rotation % 180) === 90;
+        const effW = isRotated90 ? img.naturalHeight : img.naturalWidth;
+        const effH = isRotated90 ? img.naturalWidth : img.naturalHeight;
+
+        // Cover-fit scale
+        const baseScale = Math.max(rect.w / effW, rect.h / effH);
+        const finalScale = baseScale * slot.zoom;
+
+        const cx = rect.x + rect.w / 2 + slot.panX;
+        const cy = rect.y + rect.h / 2 + slot.panY;
+
+        c.save();
+        const filterObj = FILTERS.find(f => f.id === slot.filter);
+        c.filter = filterObj ? filterObj.css : 'none';
+
+        c.translate(cx, cy);
+        c.rotate((slot.rotation * Math.PI) / 180);
+        if (slot.flipH) c.scale(-1, 1);
+
+        const drawW = img.naturalWidth * finalScale;
+        const drawH = img.naturalHeight * finalScale;
+        c.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
+        c.restore();
+      }
+
+      function drawEmptySlotPrompt(c, rect, index) {
+        const target = rect.hitRect || rect;
+        c.save();
+        c.fillStyle = 'rgba(255, 255, 255, 0.04)';
+        c.fillRect(target.x, target.y, target.w, target.h);
+
+        // Subtle dashed inner border
+        c.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+        c.lineWidth = 3;
+        c.setLineDash([12, 10]);
+        c.strokeRect(target.x + 12, target.y + 12, Math.max(0, target.w - 24), Math.max(0, target.h - 24));
+        c.setLineDash([]);
+
+        const cx = target.x + target.w / 2;
+        const cy = target.y + target.h / 2;
+
+        // Plus circle icon
+        const circleR = Math.min(42, Math.min(target.w, target.h) * 0.16);
+        c.fillStyle = 'rgba(255, 255, 255, 0.1)';
+        c.beginPath();
+        c.arc(cx, cy - 18, circleR, 0, Math.PI * 2);
+        c.fill();
+
+        c.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+        c.lineWidth = 4;
+        c.lineCap = 'round';
+        const plusLen = circleR * 0.45;
+        c.beginPath();
+        c.moveTo(cx - plusLen, cy - 18);
+        c.lineTo(cx + plusLen, cy - 18);
+        c.moveTo(cx, cy - 18 - plusLen);
+        c.lineTo(cx, cy - 18 + plusLen);
+        c.stroke();
+
+        // Label
+        c.fillStyle = 'rgba(255, 255, 255, 0.7)';
+        c.font = `600 ${Math.max(20, Math.min(30, target.w * 0.055))}px Inter, sans-serif`;
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillText(`Photo ${index + 1}`, cx, cy + circleR + 18);
+
+        c.fillStyle = 'rgba(255, 255, 255, 0.4)';
+        c.font = `400 ${Math.max(15, Math.min(22, target.w * 0.04))}px Inter, sans-serif`;
+        c.fillText('Click or drop image', cx, cy + circleR + 50);
+        c.restore();
+      }
+
+      function renderCanvas(isExport = false) {
+        const fmt = getCurrentFormat();
+        const W = fmt.width;
+        const H = fmt.height;
+
+        if (canvas.width !== W || canvas.height !== H) {
+          canvas.width = W;
+          canvas.height = H;
+        }
+
+        drawBackground(ctx, W, H);
+        const geoms = computeSlotGeometries(W, H);
+
+        // --- Special Mode: Seamless Fade Merge ---
+        if (state.layoutId === '2-fade-h' || state.layoutId === '2-fade-v') {
+          const g0 = geoms[0];
+          const g1 = geoms[1];
+          const s0 = state.slots[0];
+          const s1 = state.slots[1];
+
+          ctx.save();
+          traceRoundedRect(ctx, g0.x, g0.y, g0.w, g0.h, state.radius);
+          ctx.clip();
+
+          // Draw Photo 1 (base)
+          if (s0.img) {
+            drawPhotoInRect(ctx, s0, g0);
+          } else if (!isExport) {
+            drawEmptySlotPrompt(ctx, g0, 0);
+          }
+
+          // Draw Photo 2 onto offscreen canvas with smooth gradient alpha mask
+          if (s1.img) {
+            offscreenCanvas.width = W;
+            offscreenCanvas.height = H;
+            offscreenCtx.clearRect(0, 0, W, H);
+            drawPhotoInRect(offscreenCtx, s1, g1);
+
+            offscreenCtx.globalCompositeOperation = 'destination-in';
+            const splitRatio = state.splitPos / 100;
+            const featherFactor = (state.feather / 100) * 0.5;
+            let grad;
+
+            if (state.layoutId === '2-fade-h') {
+              const splitX = g0.x + g0.w * splitRatio;
+              const featherPx = Math.max(1, g0.w * featherFactor);
+              grad = offscreenCtx.createLinearGradient(splitX - featherPx, 0, splitX + featherPx, 0);
+            } else {
+              const splitY = g0.y + g0.h * splitRatio;
+              const featherPx = Math.max(1, g0.h * featherFactor);
+              grad = offscreenCtx.createLinearGradient(0, splitY - featherPx, 0, splitY + featherPx);
+            }
+
+            grad.addColorStop(0, 'rgba(0,0,0,0)');
+            grad.addColorStop(1, 'rgba(0,0,0,1)');
+            offscreenCtx.fillStyle = grad;
+            offscreenCtx.fillRect(0, 0, W, H);
+            offscreenCtx.globalCompositeOperation = 'source-over';
+
+            ctx.drawImage(offscreenCanvas, 0, 0);
+          } else if (!isExport) {
+            drawEmptySlotPrompt(ctx, g1, 1);
+          }
+
+          ctx.restore();
+        }
+        // --- Standard & Diagonal & PiP Modes ---
+        else {
+          geoms.forEach((g, idx) => {
+            const slot = state.slots[idx];
+            ctx.save();
+
+            // PiP Card Shadow & Frame
+            if (g.isPip) {
+              ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+              ctx.shadowBlur = 40;
+              ctx.shadowOffsetY = 16;
+              traceRoundedRect(ctx, g.x, g.y, g.w, g.h, state.radius);
+              ctx.fillStyle = '#ffffff';
+              ctx.fill();
+              ctx.shadowColor = 'transparent';
+            }
+
+            // Clip path
+            if (g.poly) {
+              traceRoundedRect(ctx, g.x, g.y, g.w, g.h, state.radius);
+              ctx.clip();
+              tracePolygon(ctx, g.poly);
+              ctx.clip();
+            } else {
+              traceRoundedRect(ctx, g.x, g.y, g.w, g.h, state.radius);
+              ctx.clip();
+            }
+
+            if (slot.img) {
+              drawPhotoInRect(ctx, slot, g);
+            } else if (!isExport) {
+              drawEmptySlotPrompt(ctx, g, idx);
+            }
+
+            ctx.restore();
+
+            // PiP crisp border
+            if (g.isPip) {
+              ctx.save();
+              traceRoundedRect(ctx, g.x, g.y, g.w, g.h, state.radius);
+              ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+              ctx.lineWidth = Math.max(4, state.gap * 0.5);
+              ctx.stroke();
+              ctx.restore();
+            }
+          });
+
+          // Diagonal Split Gap Line
+          if (state.layoutId === '2-diag' && state.gap > 0 && geoms.length === 2) {
+            const p1 = geoms[0].poly[1];
+            const p2 = geoms[0].poly[2];
+            ctx.save();
+            ctx.strokeStyle = state.bg.type === 'solid' ? state.bg.value : state.bg.colors[0];
+            ctx.lineWidth = state.gap;
+            ctx.beginPath();
+            ctx.moveTo(p1[0], p1[1]);
+            ctx.lineTo(p2[0], p2[1]);
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+
+        // --- Text Overlay ---
+        if (state.textOverlay.enabled && state.textOverlay.text.trim()) {
+          const t = state.textOverlay;
+          ctx.save();
+          ctx.font = `700 ${t.size}px "${t.font}", sans-serif`;
+          ctx.fillStyle = t.color;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.shadowColor = 'rgba(0, 0, 0, 0.65)';
+          ctx.shadowBlur = 18;
+          ctx.shadowOffsetY = 4;
+
+          let ty = H / 2;
+          if (t.position === 'top') ty = state.padding + t.size * 1.1;
+          else if (t.position === 'bottom') ty = H - state.padding - t.size * 1.1;
+
+          ctx.fillText(t.text, W / 2, ty, W - state.padding * 2 - 40);
+          ctx.restore();
+        }
+
+        // --- Instagram Story Poll Sticker ---
+        if (state.poll.enabled && (!isExport || state.poll.exportMode === 'bake')) {
+          drawPollSticker(ctx, W, H, isExport);
+        } else {
+          lastPollBounds = null;
+        }
+
+        // --- Instagram Story UI Safe Zones (Preview Only, Never Exported) ---
+        if (!isExport && state.showSafeZones) {
+          drawSafeZones(ctx, W, H);
+        }
+
+        // --- Magnetic Center Snap Lines while dragging Poll ---
+        if (!isExport && isDraggingPoll) {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(236, 72, 153, 0.85)';
+          ctx.lineWidth = 3;
+          ctx.setLineDash([12, 10]);
+          if (pollSnapX) {
+            ctx.beginPath();
+            ctx.moveTo(W / 2, 0);
+            ctx.lineTo(W / 2, H);
+            ctx.stroke();
+          }
+          if (pollSnapY) {
+            ctx.beginPath();
+            ctx.moveTo(0, H / 2);
+            ctx.lineTo(W, H / 2);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        // --- Active Slot Selection Outline (Preview Only, Hidden on Export) ---
+        if (!isExport && state.selectedSlot !== null && geoms[state.selectedSlot]) {
+          const g = geoms[state.selectedSlot];
+          const target = g.hitRect || g;
+          ctx.save();
+          ctx.strokeStyle = state.swapSourceSlot !== null ? '#f43f5e' : '#ec4899';
+          ctx.lineWidth = 8;
+          if (g.poly) {
+            tracePolygon(ctx, g.poly);
+          } else {
+            traceRoundedRect(ctx, target.x + 4, target.y + 4, target.w - 8, target.h - 8, Math.max(0, state.radius - 4));
+          }
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      /**
+       * Renders the Instagram Story Poll Sticker (supports IG Classic, IG Dark, Glass, Outline Guide)
+       * and caches its bounding box for direct canvas drag-and-drop hit testing.
+       */
+      function drawPollSticker(c, W, H, isExport) {
+        const p = state.poll;
+        const cardW = (p.scale / 100) * W;
+        const padX = cardW * 0.055;
+        const padY = cardW * 0.05;
+        const hasQuestion = p.question.trim().length > 0;
+        const headerH = hasQuestion ? cardW * 0.165 : 0;
+        const optH = cardW * 0.145;
+        const optGap = cardW * 0.032;
+        const optCount = Math.max(2, p.options.length);
+        const bodyH = padY * 2 + optCount * optH + (optCount - 1) * optGap;
+        const cardH = headerH + bodyH;
+        const cardR = cardW * 0.055;
+
+        const cx = (p.x / 100) * W;
+        const cy = (p.y / 100) * H;
+
+        // Cache bounds for pointer hit-testing
+        lastPollBounds = { cx, cy, w: cardW, h: cardH, rot: (p.rotation * Math.PI) / 180 };
+
+        c.save();
+        c.globalAlpha = p.opacity / 100;
+        c.translate(cx, cy);
+        c.rotate((p.rotation * Math.PI) / 180);
+
+        const x0 = -cardW / 2;
+        const y0 = -cardH / 2;
+
+        // Placement Guide Badge (Preview Only)
+        if (!isExport && p.exportMode === 'guide') {
+          const badgeText = 'GUIDE ONLY • NOT EXPORTED';
+          c.save();
+          c.font = `700 ${Math.max(18, cardW * 0.032)}px Inter, sans-serif`;
+          const bw = c.measureText(badgeText).width + 32;
+          const bh = Math.max(34, cardW * 0.058);
+          traceRoundedRect(c, -bw / 2, y0 - bh - 14, bw, bh, bh / 2);
+          c.fillStyle = 'rgba(236, 72, 153, 0.92)';
+          c.fill();
+          c.fillStyle = '#ffffff';
+          c.textAlign = 'center';
+          c.textBaseline = 'middle';
+          c.fillText(badgeText, 0, y0 - bh / 2 - 14);
+          c.restore();
+        }
+
+        if (p.style === 'outline') {
+          // Minimal dashed wireframe guide
+          traceRoundedRect(c, x0, y0, cardW, cardH, cardR);
+          c.fillStyle = 'rgba(0, 0, 0, 0.22)';
+          c.fill();
+          c.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+          c.lineWidth = 4;
+          c.setLineDash([14, 10]);
+          c.stroke();
+          c.setLineDash([]);
+
+          if (hasQuestion) {
+            c.fillStyle = '#ffffff';
+            c.font = `700 ${Math.max(24, cardW * 0.056)}px Inter, sans-serif`;
+            c.textAlign = 'center';
+            c.textBaseline = 'middle';
+            c.fillText(p.question, 0, y0 + headerH / 2, cardW - padX * 2);
+          }
+
+          p.options.forEach((opt, i) => {
+            const oy = y0 + headerH + padY + i * (optH + optGap);
+            traceRoundedRect(c, x0 + padX, oy, cardW - padX * 2, optH, optH / 2);
+            c.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+            c.lineWidth = 3;
+            c.setLineDash([10, 8]);
+            c.stroke();
+            c.setLineDash([]);
+
+            c.fillStyle = 'rgba(255, 255, 255, 0.95)';
+            c.font = `600 ${Math.max(22, cardW * 0.048)}px Inter, sans-serif`;
+            c.textAlign = 'center';
+            c.textBaseline = 'middle';
+            c.fillText(opt || `Option ${i + 1}`, 0, oy + optH / 2, cardW - padX * 3);
+          });
+        } else {
+          // Card drop shadow
+          c.save();
+          c.shadowColor = 'rgba(0, 0, 0, 0.35)';
+          c.shadowBlur = 32;
+          c.shadowOffsetY = 12;
+          traceRoundedRect(c, x0, y0, cardW, cardH, cardR);
+          if (p.style === 'classic') c.fillStyle = '#ffffff';
+          else if (p.style === 'dark') c.fillStyle = 'rgba(20, 20, 26, 0.92)';
+          else c.fillStyle = 'rgba(255, 255, 255, 0.22)'; // glass
+          c.fill();
+          c.restore();
+
+          // Clip inside card for clean header bar
+          c.save();
+          traceRoundedRect(c, x0, y0, cardW, cardH, cardR);
+          c.clip();
+
+          if (hasQuestion) {
+            if (p.style === 'classic') {
+              const grad = c.createLinearGradient(x0, y0, x0 + cardW, y0 + headerH);
+              grad.addColorStop(0, '#18181b');
+              grad.addColorStop(1, '#27272a');
+              c.fillStyle = grad;
+            } else if (p.style === 'dark') {
+              const grad = c.createLinearGradient(x0, y0, x0 + cardW, y0 + headerH);
+              grad.addColorStop(0, '#ec4899');
+              grad.addColorStop(1, '#6366f1');
+              c.fillStyle = grad;
+            } else {
+              c.fillStyle = 'rgba(255, 255, 255, 0.18)';
+            }
+            c.fillRect(x0, y0, cardW, headerH);
+
+            c.fillStyle = '#ffffff';
+            c.font = `700 ${Math.max(24, cardW * 0.056)}px Inter, sans-serif`;
+            c.textAlign = 'center';
+            c.textBaseline = 'middle';
+            c.fillText(p.question, 0, y0 + headerH / 2, cardW - padX * 2);
+          }
+
+          // Option pill buttons
+          p.options.forEach((opt, i) => {
+            const oy = y0 + headerH + padY + i * (optH + optGap);
+            traceRoundedRect(c, x0 + padX, oy, cardW - padX * 2, optH, optH / 2);
+
+            if (p.style === 'classic') {
+              c.fillStyle = '#f1f2f5';
+              c.fill();
+              c.fillStyle = '#18181b';
+            } else if (p.style === 'dark') {
+              c.fillStyle = 'rgba(255, 255, 255, 0.12)';
+              c.fill();
+              c.fillStyle = '#ffffff';
+            } else {
+              c.fillStyle = 'rgba(255, 255, 255, 0.24)';
+              c.fill();
+              c.strokeStyle = 'rgba(255, 255, 255, 0.4)';
+              c.lineWidth = 2;
+              c.stroke();
+              c.fillStyle = '#ffffff';
+            }
+
+            c.font = `600 ${Math.max(22, cardW * 0.048)}px Inter, sans-serif`;
+            c.textAlign = 'center';
+            c.textBaseline = 'middle';
+            c.fillText(opt || `Option ${i + 1}`, 0, oy + optH / 2, cardW - padX * 3);
+          });
+
+          c.restore();
+
+          // Crisp glass/dark border
+          if (p.style === 'glass' || p.style === 'dark') {
+            traceRoundedRect(c, x0, y0, cardW, cardH, cardR);
+            c.strokeStyle = p.style === 'glass' ? 'rgba(255, 255, 255, 0.45)' : 'rgba(255, 255, 255, 0.14)';
+            c.lineWidth = 3;
+            c.stroke();
+          }
+        }
+
+        c.restore();
+      }
+
+      /**
+       * Draws Instagram Story top (~14%) and bottom (~15%) UI safe-zone overlays.
+       */
+      function drawSafeZones(c, W, H) {
+        const topH = H * 0.14;
+        const botH = H * 0.15;
+
+        c.save();
+        c.fillStyle = 'rgba(99, 102, 241, 0.16)';
+        c.fillRect(0, 0, W, topH);
+        c.fillRect(0, H - botH, W, botH);
+
+        c.strokeStyle = 'rgba(129, 140, 248, 0.85)';
+        c.lineWidth = 3;
+        c.setLineDash([14, 10]);
+
+        c.beginPath();
+        c.moveTo(0, topH);
+        c.lineTo(W, topH);
+        c.moveTo(0, H - botH);
+        c.lineTo(W, H - botH);
+        c.stroke();
+        c.setLineDash([]);
+
+        c.fillStyle = 'rgba(224, 231, 255, 0.9)';
+        c.font = '600 24px Inter, sans-serif';
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillText('IG Story Top UI Zone (Profile & Progress Bar)', W / 2, topH / 2);
+        c.fillText('IG Story Bottom UI Zone (Message, Like & Share)', W / 2, H - botH / 2);
+        c.restore();
+      }
+
+      // =========================================================================
+      // 5. HIT TESTING & CANVAS INTERACTIONS (CLICK, PAN, DRAG-AND-DROP)
+      // =========================================================================
+
+      function getCanvasCoords(evt) {
+        const rect = canvas.getBoundingClientRect();
+        const scaleX = canvas.width / rect.width;
+        const scaleY = canvas.height / rect.height;
+        return {
+          x: (evt.clientX - rect.left) * scaleX,
+          y: (evt.clientY - rect.top) * scaleY
+        };
+      }
+
+      function pointInPoly(x, y, poly) {
+        let inside = false;
+        for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+          const xi = poly[i][0], yi = poly[i][1];
+          const xj = poly[j][0], yj = poly[j][1];
+          const intersect = ((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi);
+          if (intersect) inside = !inside;
+        }
+        return inside;
+      }
+
+      function hitTestSlot(x, y) {
+        const geoms = computeSlotGeometries(canvas.width, canvas.height);
+        // Iterate in reverse so floating PiP slot is hit-tested first
+        for (let i = geoms.length - 1; i >= 0; i--) {
+          const g = geoms[i];
+          if (g.poly) {
+            if (pointInPoly(x, y, g.poly)) return i;
+          } else {
+            const r = g.hitRect || g;
+            if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) {
+              return i;
+            }
+          }
+        }
+        return null;
+      }
+
+      function hitTestPoll(x, y) {
+        if (!state.poll.enabled || !lastPollBounds) return false;
+        const { cx, cy, w, h, rot } = lastPollBounds;
+        const dx = x - cx;
+        const dy = y - cy;
+        // Inverse-rotate pointer into poll's local coordinate space
+        const cos = Math.cos(-rot);
+        const sin = Math.sin(-rot);
+        const lx = dx * cos - dy * sin;
+        const ly = dx * sin + dy * cos;
+        return Math.abs(lx) <= w / 2 && Math.abs(ly) <= h / 2;
+      }
+
+      // Pointer Events for Mouse & Touch
+      canvas.addEventListener('pointerdown', (e) => {
+        const { x, y } = getCanvasCoords(e);
+
+        // Priority 1: Check if user grabbed the Story Poll Sticker
+        if (state.swapSourceSlot === null && hitTestPoll(x, y)) {
+          isDraggingPoll = true;
+          dragMoved = false;
+          dragStartX = x;
+          dragStartY = y;
+          initialPollX = state.poll.x;
+          initialPollY = state.poll.y;
+          canvas.setPointerCapture(e.pointerId);
+          return;
+        }
+
+        // Priority 2: Underlying Photo Slot
+        const idx = hitTestSlot(x, y);
+        if (idx === null) return;
+
+        // Handle Swap Mode
+        if (state.swapSourceSlot !== null) {
+          if (state.swapSourceSlot !== idx) {
+            const temp = state.slots[state.swapSourceSlot];
+            state.slots[state.swapSourceSlot] = state.slots[idx];
+            state.slots[idx] = temp;
+            showToast(`Swapped Photo ${state.swapSourceSlot + 1} & Photo ${idx + 1}`);
+          }
+          state.swapSourceSlot = null;
+          document.getElementById('swapBanner').classList.add('hidden');
+          selectSlot(idx);
+          renderCanvas();
+          return;
+        }
+
+        isDragging = true;
+        dragMoved = false;
+        dragSlotIndex = idx;
+        dragStartX = x;
+        dragStartY = y;
+        initialPanX = state.slots[idx].panX;
+        initialPanY = state.slots[idx].panY;
+        canvas.setPointerCapture(e.pointerId);
+      });
+
+      canvas.addEventListener('pointermove', (e) => {
+        if (isDraggingPoll) {
+          const { x, y } = getCanvasCoords(e);
+          const dx = x - dragStartX;
+          const dy = y - dragStartY;
+          if (Math.hypot(dx, dy) > 4) dragMoved = true;
+
+          let nextX = initialPollX + (dx / canvas.width) * 100;
+          let nextY = initialPollY + (dy / canvas.height) * 100;
+          nextX = Math.max(15, Math.min(85, nextX));
+          nextY = Math.max(14, Math.min(86, nextY));
+
+          // Magnetic center snapping
+          pollSnapX = Math.abs(nextX - 50) < 2.2;
+          pollSnapY = Math.abs(nextY - 50) < 2.2;
+          if (pollSnapX) nextX = 50;
+          if (pollSnapY) nextY = 50;
+
+          state.poll.x = Math.round(nextX);
+          state.poll.y = Math.round(nextY);
+          syncPollSlidersUI();
+          renderCanvas();
+          return;
+        }
+
+        if (!isDragging || dragSlotIndex === null) return;
+        const slot = state.slots[dragSlotIndex];
+        if (!slot.img) return;
+
+        const { x, y } = getCanvasCoords(e);
+        const dx = x - dragStartX;
+        const dy = y - dragStartY;
+        if (Math.hypot(dx, dy) > 6) {
+          dragMoved = true;
+        }
+        if (dragMoved) {
+          slot.panX = initialPanX + dx;
+          slot.panY = initialPanY + dy;
+          renderCanvas();
+        }
+      });
+
+      canvas.addEventListener('pointerup', (e) => {
+        if (isDraggingPoll) {
+          isDraggingPoll = false;
+          pollSnapX = false;
+          pollSnapY = false;
+          try { canvas.releasePointerCapture(e.pointerId); } catch (_) {}
+          if (!dragMoved) switchTab('poll');
+          renderCanvas();
+          return;
+        }
+
+        if (!isDragging) return;
+        const idx = dragSlotIndex;
+        isDragging = false;
+        dragSlotIndex = null;
+        try { canvas.releasePointerCapture(e.pointerId); } catch (_) {}
+
+        if (!dragMoved && idx !== null) {
+          selectSlot(idx);
+          // If slot is empty, immediately open file picker
+          if (!state.slots[idx].img) {
+            pendingUploadSlot = idx;
+            singleFileInput.value = '';
+            singleFileInput.click();
+          } else {
+            switchTab('photo');
+          }
+        }
+      });
+
+      // Drag and Drop Images Directly onto Canvas
+      canvas.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        canvas.classList.add('ring-2', 'ring-pink-500');
+      });
+      canvas.addEventListener('dragleave', () => {
+        canvas.classList.remove('ring-2', 'ring-pink-500');
+      });
+      canvas.addEventListener('drop', (e) => {
+        e.preventDefault();
+        canvas.classList.remove('ring-2', 'ring-pink-500');
+        const files = Array.from(e.dataTransfer.files).filter(f => f.type.startsWith('image/'));
+        if (!files.length) return;
+
+        if (files.length === 1) {
+          const { x, y } = getCanvasCoords(e);
+          const idx = hitTestSlot(x, y) ?? 0;
+          loadImageIntoSlot(files[0], idx);
+        } else {
+          files.slice(0, getCurrentLayout().slots).forEach((file, i) => loadImageIntoSlot(file, i));
+        }
+      });
+
+      // =========================================================================
+      // 6. IMAGE LOADING & SLOT MANAGEMENT
+      // =========================================================================
+
+      function loadImageIntoSlot(file, slotIdx) {
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => {
+            state.slots[slotIdx] = {
+              ...createEmptySlot(),
+              img
+            };
+            selectSlot(slotIdx);
+            renderCanvas();
+            showToast(`Loaded Photo ${slotIdx + 1}`);
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      }
+
+      singleFileInput.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (file && pendingUploadSlot !== null) {
+          loadImageIntoSlot(file, pendingUploadSlot);
+        }
+      });
+
+      batchFileInput.addEventListener('change', (e) => {
+        const files = Array.from(e.target.files).filter(f => f.type.startsWith('image/'));
+        const maxSlots = getCurrentLayout().slots;
+        files.slice(0, maxSlots).forEach((file, idx) => loadImageIntoSlot(file, idx));
+      });
+
+      function selectSlot(idx) {
+        state.selectedSlot = idx;
+        updatePhotoControlsUI();
+        renderCanvas();
+      }
+
+      function updatePhotoControlsUI() {
+        const noMsg = document.getElementById('noSlotSelectedMsg');
+        const panel = document.getElementById('slotControlsPanel');
+
+        if (state.selectedSlot === null) {
+          noMsg.classList.remove('hidden');
+          panel.classList.add('hidden');
+          return;
+        }
+
+        noMsg.classList.add('hidden');
+        panel.classList.remove('hidden');
+
+        const slot = state.slots[state.selectedSlot];
+        document.getElementById('selectedSlotNum').textContent = state.selectedSlot + 1;
+        document.getElementById('selectedSlotStatus').textContent = slot.img ? 'Drag on canvas to pan' : 'Empty slot — click Replace to upload';
+        document.getElementById('zoomSlider').value = slot.zoom;
+        document.getElementById('zoomVal').textContent = `${slot.zoom.toFixed(2)}×`;
+
+        // Update active filter highlight
+        document.querySelectorAll('.filter-btn').forEach(btn => {
+          const active = btn.dataset.filter === slot.filter;
+          btn.className = `filter-btn py-2 rounded-lg text-xs font-medium border transition ${
+            active ? 'bg-pink-500/20 border-pink-500 text-pink-200' : 'bg-studio-card border-studio-border text-zinc-300 hover:border-zinc-600'
+          }`;
+        });
+      }
+
+      // =========================================================================
+      // 7. UI INITIALIZATION & EVENT BINDINGS
+      // =========================================================================
+
+      function switchTab(tabId) {
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+          const isActive = btn.dataset.tab === tabId;
+          btn.classList.toggle('bg-studio-card', isActive);
+          btn.classList.toggle('text-white', isActive);
+          btn.classList.toggle('border-studio-border', isActive);
+          btn.classList.toggle('text-zinc-400', !isActive);
+          btn.classList.toggle('border-transparent', !isActive);
+        });
+        document.querySelectorAll('.tab-panel').forEach(panel => {
+          panel.classList.toggle('hidden', panel.id !== `tab-${tabId}`);
+        });
+      }
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      function buildFormatButtons() {
+        const container = document.getElementById('formatGrid');
+        container.innerHTML = '';
+        FORMATS.forEach(fmt => {
+          const active = fmt.id === state.formatId;
+          const btn = document.createElement('button');
+          btn.className = `p-2.5 rounded-xl border text-left transition flex items-center justify-between ${
+            active
+              ? 'bg-pink-500/15 border-pink-500 text-white'
+              : 'bg-studio-card border-studio-border text-zinc-300 hover:border-zinc-600'
+          }`;
+          btn.innerHTML = `
+            <div>
+              <div class="text-xs font-semibold">${fmt.label}</div>
+              <div class="text-[10px] text-zinc-400">${fmt.ratio}</div>
+            </div>
+            <div class="w-4 h-4 rounded-full border ${active ? 'border-pink-400 bg-pink-500' : 'border-zinc-600'}"></div>
+          `;
+          btn.addEventListener('click', () => {
+            state.formatId = fmt.id;
+            document.getElementById('formatDimBadge').textContent = `${fmt.width} × ${fmt.height}`;
+            document.getElementById('pollStoryBadge').classList.toggle('hidden', fmt.id !== 'story');
+            buildFormatButtons();
+            renderCanvas();
+          });
+          container.appendChild(btn);
+        });
+      }
+
+      function buildLayoutButtons() {
+        const mergeGrid = document.getElementById('mergeLayoutGrid');
+        const collageGrid = document.getElementById('collageLayoutGrid');
+        mergeGrid.innerHTML = '';
+        collageGrid.innerHTML = '';
+
+        LAYOUTS.forEach(layout => {
+          const active = layout.id === state.layoutId;
+          const btn = document.createElement('button');
+          btn.className = `p-2.5 rounded-xl border flex flex-col items-center gap-1.5 transition ${
+            active
+              ? 'bg-pink-500/15 border-pink-500 text-pink-200'
+              : 'bg-studio-card border-studio-border text-zinc-400 hover:text-zinc-200 hover:border-zinc-600'
+          }`;
+          btn.innerHTML = `
+            <svg class="w-7 h-7" viewBox="0 0 30 28" fill="currentColor">${layout.svg}</svg>
+            <span class="text-[10px] font-medium leading-tight text-center">${layout.name}</span>
+          `;
+          btn.addEventListener('click', () => {
+            state.layoutId = layout.id;
+            if (state.selectedSlot !== null && state.selectedSlot >= layout.slots) {
+              state.selectedSlot = null;
+            }
+            buildLayoutButtons();
+            updateMergeControlsVisibility();
+            updatePhotoControlsUI();
+            renderCanvas();
+          });
+
+          if (layout.group === 'merge') mergeGrid.appendChild(btn);
+          else collageGrid.appendChild(btn);
+        });
+      }
+
+      function updateMergeControlsVisibility() {
+        const layout = getCurrentLayout();
+        const section = document.getElementById('mergeControlsSection');
+        const splitCtrl = document.getElementById('splitPosControl');
+        const featherCtrl = document.getElementById('featherControl');
+        const pipCtrl = document.getElementById('pipPosControl');
+
+        const showAny = layout.hasSplit || layout.hasFeather || layout.hasPip;
+        section.classList.toggle('hidden', !showAny);
+        splitCtrl.classList.toggle('hidden', !layout.hasSplit);
+        featherCtrl.classList.toggle('hidden', !layout.hasFeather);
+        pipCtrl.classList.toggle('hidden', !layout.hasPip);
+      }
+
+      function buildBgSwatches() {
+        const container = document.getElementById('bgSwatches');
+        container.innerHTML = '';
+        BG_SWATCHES.forEach(sw => {
+          const active = state.bg.id === sw.id;
+          const btn = document.createElement('button');
+          btn.title = sw.label;
+          btn.className = `h-9 rounded-lg border-2 transition relative overflow-hidden ${
+            active ? 'border-pink-500 scale-105' : 'border-studio-border hover:border-zinc-500'
+          }`;
+          btn.style.background = sw.css;
+          btn.addEventListener('click', () => {
+            state.bg = sw;
+            buildBgSwatches();
+            renderCanvas();
+          });
+          container.appendChild(btn);
+        });
+      }
+
+      function buildFilterButtons() {
+        const container = document.getElementById('filterGrid');
+        container.innerHTML = '';
+        FILTERS.forEach(f => {
+          const btn = document.createElement('button');
+          btn.dataset.filter = f.id;
+          btn.textContent = f.label;
+          btn.className = 'filter-btn py-2 rounded-lg text-xs font-medium border bg-studio-card border-studio-border text-zinc-300';
+          btn.addEventListener('click', () => {
+            if (state.selectedSlot === null) return;
+            state.slots[state.selectedSlot].filter = f.id;
+            updatePhotoControlsUI();
+            renderCanvas();
+          });
+          container.appendChild(btn);
+        });
+      }
+
+      // --- Style Sliders ---
+      document.getElementById('gapSlider').addEventListener('input', (e) => {
+        state.gap = Number(e.target.value);
+        document.getElementById('gapVal').textContent = `${state.gap}px`;
+        renderCanvas();
+      });
+
+      document.getElementById('paddingSlider').addEventListener('input', (e) => {
+        state.padding = Number(e.target.value);
+        document.getElementById('paddingVal').textContent = `${state.padding}px`;
+        renderCanvas();
+      });
+
+      document.getElementById('radiusSlider').addEventListener('input', (e) => {
+        state.radius = Number(e.target.value);
+        document.getElementById('radiusVal').textContent = `${state.radius}px`;
+        renderCanvas();
+      });
+
+      document.getElementById('splitPosSlider').addEventListener('input', (e) => {
+        state.splitPos = Number(e.target.value);
+        document.getElementById('splitPosVal').textContent = `${state.splitPos}%`;
+        renderCanvas();
+      });
+
+      document.getElementById('featherSlider').addEventListener('input', (e) => {
+        state.feather = Number(e.target.value);
+        document.getElementById('featherVal').textContent = `${state.feather}%`;
+        renderCanvas();
+      });
+
+      document.querySelectorAll('.pip-pos-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.pipPos = btn.dataset.pip;
+          document.querySelectorAll('.pip-pos-btn').forEach(b => {
+            const active = b.dataset.pip === state.pipPos;
+            b.className = `pip-pos-btn py-1.5 rounded-lg border text-[11px] transition ${
+              active ? 'bg-pink-500/20 border-pink-500 text-pink-200' : 'bg-studio-card border-studio-border hover:border-pink-400'
+            }`;
+          });
+          renderCanvas();
+        });
+      });
+
+      document.getElementById('bgColorPicker').addEventListener('input', (e) => {
+        state.bg = { id: 'custom', type: 'solid', value: e.target.value };
+        buildBgSwatches();
+        renderCanvas();
+      });
+
+      // --- Photo Controls ---
+      document.getElementById('zoomSlider').addEventListener('input', (e) => {
+        if (state.selectedSlot === null) return;
+        const val = Number(e.target.value);
+        state.slots[state.selectedSlot].zoom = val;
+        document.getElementById('zoomVal').textContent = `${val.toFixed(2)}×`;
+        renderCanvas();
+      });
+
+      document.getElementById('flipHBtn').addEventListener('click', () => {
+        if (state.selectedSlot === null) return;
+        state.slots[state.selectedSlot].flipH = !state.slots[state.selectedSlot].flipH;
+        renderCanvas();
+      });
+
+      document.getElementById('rotateBtn').addEventListener('click', () => {
+        if (state.selectedSlot === null) return;
+        state.slots[state.selectedSlot].rotation = (state.slots[state.selectedSlot].rotation + 90) % 360;
+        renderCanvas();
+      });
+
+      document.getElementById('swapSlotBtn').addEventListener('click', () => {
+        if (state.selectedSlot === null) return;
+        state.swapSourceSlot = state.selectedSlot;
+        document.getElementById('swapBanner').classList.remove('hidden');
+        renderCanvas();
+      });
+
+      document.getElementById('cancelSwapBtn').addEventListener('click', () => {
+        state.swapSourceSlot = null;
+        document.getElementById('swapBanner').classList.add('hidden');
+        renderCanvas();
+      });
+
+      document.getElementById('replacePhotoBtn').addEventListener('click', () => {
+        if (state.selectedSlot === null) return;
+        pendingUploadSlot = state.selectedSlot;
+        singleFileInput.value = '';
+        singleFileInput.click();
+      });
+
+      document.getElementById('clearPhotoBtn').addEventListener('click', () => {
+        if (state.selectedSlot === null) return;
+        state.slots[state.selectedSlot] = createEmptySlot();
+        updatePhotoControlsUI();
+        renderCanvas();
+      });
+
+      document.getElementById('resetSlotTransformBtn').addEventListener('click', () => {
+        if (state.selectedSlot === null) return;
+        const s = state.slots[state.selectedSlot];
+        s.zoom = 1; s.panX = 0; s.panY = 0; s.rotation = 0; s.flipH = false;
+        updatePhotoControlsUI();
+        renderCanvas();
+      });
+
+      // --- Text Overlay Controls ---
+      document.getElementById('textToggle').addEventListener('change', (e) => {
+        state.textOverlay.enabled = e.target.checked;
+        const wrap = document.getElementById('textControlsWrap');
+        wrap.classList.toggle('opacity-50', !e.target.checked);
+        wrap.classList.toggle('pointer-events-none', !e.target.checked);
+        renderCanvas();
+      });
+
+      document.getElementById('overlayTextInput').addEventListener('input', (e) => {
+        state.textOverlay.text = e.target.value;
+        renderCanvas();
+      });
+
+      document.getElementById('overlayFontSelect').addEventListener('change', (e) => {
+        state.textOverlay.font = e.target.value;
+        renderCanvas();
+      });
+
+      document.getElementById('overlayColorPicker').addEventListener('input', (e) => {
+        state.textOverlay.color = e.target.value;
+        document.getElementById('overlayColorHex').textContent = e.target.value.toUpperCase();
+        renderCanvas();
+      });
+
+      document.getElementById('overlaySizeSlider').addEventListener('input', (e) => {
+        state.textOverlay.size = Number(e.target.value);
+        document.getElementById('overlaySizeVal').textContent = `${state.textOverlay.size}px`;
+        renderCanvas();
+      });
+
+      document.querySelectorAll('.text-pos-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.textOverlay.position = btn.dataset.textpos;
+          document.querySelectorAll('.text-pos-btn').forEach(b => {
+            const active = b.dataset.textpos === state.textOverlay.position;
+            b.className = `text-pos-btn py-1.5 rounded-lg border text-xs transition ${
+              active ? 'bg-pink-500/20 border-pink-500 text-pink-200' : 'bg-studio-card border-studio-border text-zinc-300 hover:border-pink-400'
+            }`;
+          });
+          renderCanvas();
+        });
+      });
+
+      // --- Story Poll & Safe-Zone Controls ---
+      function syncPollSlidersUI() {
+        document.getElementById('pollXSlider').value = state.poll.x;
+        document.getElementById('pollXVal').textContent = `${state.poll.x}%`;
+        document.getElementById('pollYSlider').value = state.poll.y;
+        document.getElementById('pollYVal').textContent = `${state.poll.y}%`;
+        document.getElementById('pollScaleSlider').value = state.poll.scale;
+        document.getElementById('pollScaleVal').textContent = `${state.poll.scale}%`;
+        document.getElementById('pollRotSlider').value = state.poll.rotation;
+        document.getElementById('pollRotVal').textContent = `${state.poll.rotation}°`;
+        document.getElementById('pollOpacitySlider').value = state.poll.opacity;
+        document.getElementById('pollOpacityVal').textContent = `${state.poll.opacity}%`;
+      }
+
+      function buildPollOptionsUI() {
+        const list = document.getElementById('pollOptionsList');
+        list.innerHTML = '';
+        state.poll.options.forEach((optText, idx) => {
+          const row = document.createElement('div');
+          row.className = 'flex items-center gap-1.5';
+          const input = document.createElement('input');
+          input.type = 'text';
+          input.value = optText;
+          input.placeholder = `Option ${idx + 1}`;
+          input.className = 'flex-1 px-3 py-1.5 rounded-lg bg-studio-card border border-studio-border text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-pink-500';
+          input.addEventListener('input', (e) => {
+            state.poll.options[idx] = e.target.value;
+            renderCanvas();
+          });
+          row.appendChild(input);
+
+          if (state.poll.options.length > 2) {
+            const delBtn = document.createElement('button');
+            delBtn.title = 'Remove option';
+            delBtn.className = 'p-1.5 rounded-lg bg-studio-card hover:bg-red-500/20 text-zinc-400 hover:text-red-300 border border-studio-border transition';
+            delBtn.innerHTML = '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M6 18L18 6M6 6l12 12"/></svg>';
+            delBtn.addEventListener('click', () => {
+              state.poll.options.splice(idx, 1);
+              buildPollOptionsUI();
+              renderCanvas();
+            });
+            row.appendChild(delBtn);
+          }
+          list.appendChild(row);
+        });
+
+        document.getElementById('addPollOptionBtn').classList.toggle('hidden', state.poll.options.length >= 4);
+      }
+
+      document.getElementById('safeZoneToggle').addEventListener('change', (e) => {
+        state.showSafeZones = e.target.checked;
+        renderCanvas();
+      });
+
+      document.getElementById('pollToggle').addEventListener('change', (e) => {
+        state.poll.enabled = e.target.checked;
+        const wrap = document.getElementById('pollControlsWrap');
+        wrap.classList.toggle('opacity-50', !e.target.checked);
+        wrap.classList.toggle('pointer-events-none', !e.target.checked);
+        renderCanvas();
+      });
+
+      document.querySelectorAll('.poll-mode-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.poll.exportMode = btn.dataset.pollmode;
+          document.querySelectorAll('.poll-mode-btn').forEach(b => {
+            const active = b.dataset.pollmode === state.poll.exportMode;
+            b.className = `poll-mode-btn p-2.5 rounded-xl border text-left transition ${
+              active ? 'bg-pink-500/15 border-pink-500 text-white' : 'bg-studio-card border-studio-border text-zinc-300 hover:border-zinc-600'
+            }`;
+          });
+          renderCanvas();
+        });
+      });
+
+      const POLL_POS_PRESETS = { top: 26, upper: 38, center: 50, lower: 63, bottom: 74 };
+      document.querySelectorAll('.poll-pos-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const preset = btn.dataset.pollpos;
+          state.poll.x = 50;
+          state.poll.y = POLL_POS_PRESETS[preset] ?? 50;
+          document.querySelectorAll('.poll-pos-btn').forEach(b => {
+            const active = b.dataset.pollpos === preset;
+            b.className = `poll-pos-btn py-1.5 rounded-lg border text-[10px] font-medium transition ${
+              active ? 'bg-pink-500/20 border-pink-500 text-pink-200' : 'bg-studio-card border-studio-border text-zinc-300 hover:border-pink-400'
+            }`;
+          });
+          syncPollSlidersUI();
+          renderCanvas();
+        });
+      });
+
+      document.getElementById('pollXSlider').addEventListener('input', (e) => {
+        state.poll.x = Number(e.target.value);
+        document.getElementById('pollXVal').textContent = `${state.poll.x}%`;
+        renderCanvas();
+      });
+      document.getElementById('pollYSlider').addEventListener('input', (e) => {
+        state.poll.y = Number(e.target.value);
+        document.getElementById('pollYVal').textContent = `${state.poll.y}%`;
+        renderCanvas();
+      });
+      document.getElementById('pollScaleSlider').addEventListener('input', (e) => {
+        state.poll.scale = Number(e.target.value);
+        document.getElementById('pollScaleVal').textContent = `${state.poll.scale}%`;
+        renderCanvas();
+      });
+      document.getElementById('pollRotSlider').addEventListener('input', (e) => {
+        state.poll.rotation = Number(e.target.value);
+        document.getElementById('pollRotVal').textContent = `${state.poll.rotation}°`;
+        renderCanvas();
+      });
+      document.getElementById('pollOpacitySlider').addEventListener('input', (e) => {
+        state.poll.opacity = Number(e.target.value);
+        document.getElementById('pollOpacityVal').textContent = `${state.poll.opacity}%`;
+        renderCanvas();
+      });
+
+      document.querySelectorAll('.poll-style-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.poll.style = btn.dataset.pollstyle;
+          document.querySelectorAll('.poll-style-btn').forEach(b => {
+            const active = b.dataset.pollstyle === state.poll.style;
+            b.className = `poll-style-btn py-2 rounded-lg border text-xs font-medium transition ${
+              active ? 'bg-pink-500/20 border-pink-500 text-pink-200' : 'bg-studio-card border-studio-border text-zinc-300 hover:border-zinc-600'
+            }`;
+          });
+          renderCanvas();
+        });
+      });
+
+      document.getElementById('pollQuestionInput').addEventListener('input', (e) => {
+        state.poll.question = e.target.value;
+        renderCanvas();
+      });
+
+      document.getElementById('addPollOptionBtn').addEventListener('click', () => {
+        if (state.poll.options.length < 4) {
+          state.poll.options.push(`Option ${state.poll.options.length + 1}`);
+          buildPollOptionsUI();
+          renderCanvas();
+        }
+      });
+
+      document.querySelectorAll('.poll-opt-preset').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.poll.options = btn.dataset.optpreset.split('|');
+          buildPollOptionsUI();
+          renderCanvas();
+        });
+      });
+
+      // --- Export & Header Actions ---
+      document.getElementById('batchUploadBtn').addEventListener('click', () => {
+        batchFileInput.value = '';
+        batchFileInput.click();
+      });
+
+      document.querySelectorAll('.export-fmt-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.exportFormat = btn.dataset.exportfmt;
+          document.querySelectorAll('.export-fmt-btn').forEach(b => {
+            const active = b.dataset.exportfmt === state.exportFormat;
+            b.className = `export-fmt-btn py-2 rounded-xl border text-xs transition ${
+              active ? 'bg-pink-500/20 border-pink-500 font-semibold text-pink-200' : 'bg-studio-card border-studio-border font-medium text-zinc-300 hover:border-zinc-600'
+            }`;
+          });
+          document.getElementById('jpgQualityWrap').classList.toggle('hidden', state.exportFormat !== 'jpeg');
+        });
+      });
+
+      document.getElementById('jpgQualitySlider').addEventListener('input', (e) => {
+        state.jpgQuality = Number(e.target.value);
+        document.getElementById('jpgQualityVal').textContent = `${state.jpgQuality}%`;
+      });
+
+      // Holds the latest exported image payload for modal actions
+      let lastExport = {
+        dataUrl: null,
+        blob: null,
+        blobUrl: null,
+        filename: 'collage.png',
+        mime: 'image/png'
+      };
+
+      /**
+       * Converts a base64 Data URL to a Blob synchronously to preserve
+       * user-gesture activation for downloads inside sandboxed iframes.
+       */
+      function dataUrlToBlob(dataUrl) {
+        const parts = dataUrl.split(',');
+        const mimeMatch = parts[0].match(/:(.*?);/);
+        const mime = mimeMatch ? mimeMatch[1] : 'image/png';
+        const binary = atob(parts[1]);
+        const len = binary.length;
+        const bytes = new Uint8Array(len);
+        for (let i = 0; i < len; i++) {
+          bytes[i] = binary.charCodeAt(i);
+        }
+        return new Blob([bytes], { type: mime });
+      }
+
+      function formatFileSize(bytes) {
+        if (bytes < 1024) return `${bytes} B`;
+        if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+        return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+      }
+
+      /**
+       * Attempts automatic download using Blob URL with Data URL fallback.
+       */
+      function triggerAutoDownload(blobUrl, dataUrl, filename) {
+        try {
+          const link = document.createElement('a');
+          link.download = filename;
+          link.href = blobUrl || dataUrl;
+          link.style.display = 'none';
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          return true;
+        } catch (err) {
+          try {
+            const fallbackLink = document.createElement('a');
+            fallbackLink.download = filename;
+            fallbackLink.href = dataUrl;
+            fallbackLink.style.display = 'none';
+            document.body.appendChild(fallbackLink);
+            fallbackLink.click();
+            document.body.removeChild(fallbackLink);
+            return true;
+          } catch (_) {
+            return false;
+          }
+        }
+      }
+
+      const exportModal = document.getElementById('exportModal');
+
+      function closeExportModal() {
+        exportModal.classList.add('hidden');
+        exportModal.classList.remove('flex');
+      }
+
+      function exportCollage() {
+        try {
+          // 1. Render cleanly without safe-zone guides, selection outlines, or empty prompts
+          renderCanvas(true);
+          const fmt = getCurrentFormat();
+          const mime = state.exportFormat === 'jpeg' ? 'image/jpeg' : 'image/png';
+          const ext = state.exportFormat === 'jpeg' ? 'jpg' : 'png';
+          const quality = state.jpgQuality / 100;
+          const filename = `${fmt.filename}.${ext}`;
+
+          // 2. Capture full-resolution Data URL & Blob
+          const dataUrl = canvas.toDataURL(mime, quality);
+
+          // 3. Immediately restore interactive preview
+          renderCanvas(false);
+
+          const blob = dataUrlToBlob(dataUrl);
+          if (lastExport.blobUrl) {
+            URL.revokeObjectURL(lastExport.blobUrl);
+          }
+          const blobUrl = URL.createObjectURL(blob);
+
+          lastExport = { dataUrl, blob, blobUrl, filename, mime };
+
+          // 4. Attempt automatic download
+          triggerAutoDownload(blobUrl, dataUrl, filename);
+
+          // 5. Always open the Export Ready modal as a reliable fallback & preview
+          document.getElementById('exportPreviewImg').src = dataUrl;
+          document.getElementById('exportMetaBadge').textContent =
+            `${fmt.width} × ${fmt.height} • ${ext.toUpperCase()} • ${formatFileSize(blob.size)}`;
+          exportModal.classList.remove('hidden');
+          exportModal.classList.add('flex');
+
+          showToast(`Export ready: ${filename} (${formatFileSize(blob.size)})`);
+        } catch (err) {
+          renderCanvas(false);
+          showToast(`Export failed: ${err && err.message ? err.message : 'Unable to render canvas'}`);
+        }
+      }
+
+      document.getElementById('downloadBtn').addEventListener('click', exportCollage);
+      document.getElementById('downloadBtnSidebar').addEventListener('click', exportCollage);
+
+      // Export Modal Action Handlers
+      document.getElementById('closeExportModalBtn').addEventListener('click', closeExportModal);
+      exportModal.addEventListener('click', (e) => {
+        if (e.target === exportModal) closeExportModal();
+      });
+
+      document.getElementById('exportDownloadAgainBtn').addEventListener('click', () => {
+        if (!lastExport.dataUrl) return;
+        triggerAutoDownload(lastExport.blobUrl, lastExport.dataUrl, lastExport.filename);
+        showToast(`Downloading ${lastExport.filename}...`);
+      });
+
+      document.getElementById('exportCopyBtn').addEventListener('click', async () => {
+        if (!lastExport.blob) return;
+        try {
+          if (!navigator.clipboard || typeof ClipboardItem === 'undefined') {
+            throw new Error('Clipboard image copy is not supported in this browser');
+          }
+          // ClipboardItem generally requires image/png; convert if current export is JPEG
+          let pngBlob = lastExport.blob;
+          if (lastExport.mime !== 'image/png') {
+            renderCanvas(true);
+            const pngDataUrl = canvas.toDataURL('image/png');
+            renderCanvas(false);
+            pngBlob = dataUrlToBlob(pngDataUrl);
+          }
+          await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngBlob })]);
+          showToast('Image copied to clipboard!');
+        } catch (err) {
+          showToast('Clipboard blocked here — right-click or long-press the image to save.');
+        }
+      });
+
+      document.getElementById('exportNewTabBtn').addEventListener('click', () => {
+        if (!lastExport.blobUrl && !lastExport.dataUrl) return;
+        const win = window.open(lastExport.blobUrl || lastExport.dataUrl, '_blank', 'noopener,noreferrer');
+        if (!win) {
+          showToast('Pop-up blocked — right-click or long-press the image below to save.');
+        }
+      });
+
+      // Reset Modal
+      const resetModal = document.getElementById('resetModal');
+      document.getElementById('resetAllBtn').addEventListener('click', () => {
+        resetModal.classList.remove('hidden');
+        resetModal.classList.add('flex');
+      });
+      document.getElementById('cancelResetBtn').addEventListener('click', () => {
+        resetModal.classList.add('hidden');
+        resetModal.classList.remove('flex');
+      });
+      document.getElementById('confirmResetBtn').addEventListener('click', () => {
+        state.slots = Array.from({ length: 6 }, createEmptySlot);
+        state.selectedSlot = null;
+        state.swapSourceSlot = null;
+        state.gap = 12;
+        state.padding = 20;
+        state.radius = 20;
+        state.splitPos = 50;
+        state.feather = 35;
+        state.bg = BG_SWATCHES[0];
+        state.textOverlay.enabled = false;
+        state.showSafeZones = false;
+        state.poll.enabled = false;
+        state.poll.x = 50;
+        state.poll.y = 63;
+        state.poll.scale = 74;
+        state.poll.rotation = 0;
+        state.poll.opacity = 100;
+        state.poll.question = 'Which one? 🔥';
+        state.poll.options = ['Left', 'Right'];
+
+        document.getElementById('gapSlider').value = 12;
+        document.getElementById('gapVal').textContent = '12px';
+        document.getElementById('paddingSlider').value = 20;
+        document.getElementById('paddingVal').textContent = '20px';
+        document.getElementById('radiusSlider').value = 20;
+        document.getElementById('radiusVal').textContent = '20px';
+        document.getElementById('splitPosSlider').value = 50;
+        document.getElementById('splitPosVal').textContent = '50%';
+        document.getElementById('featherSlider').value = 35;
+        document.getElementById('featherVal').textContent = '35%';
+        document.getElementById('textToggle').checked = false;
+        document.getElementById('textControlsWrap').classList.add('opacity-50', 'pointer-events-none');
+        document.getElementById('safeZoneToggle').checked = false;
+        document.getElementById('pollToggle').checked = false;
+        document.getElementById('pollControlsWrap').classList.add('opacity-50', 'pointer-events-none');
+        document.getElementById('pollQuestionInput').value = 'Which one? 🔥';
+        syncPollSlidersUI();
+        buildPollOptionsUI();
+        document.getElementById('swapBanner').classList.add('hidden');
+
+        resetModal.classList.add('hidden');
+        resetModal.classList.remove('flex');
+        buildBgSwatches();
+        updatePhotoControlsUI();
+        renderCanvas();
+        showToast('Studio reset to defaults');
+      });
+
+      // Toast Helper
+      let toastTimer = null;
+      function showToast(msg) {
+        const toast = document.getElementById('toast');
+        document.getElementById('toastMsg').textContent = msg;
+        toast.classList.remove('translate-y-20', 'opacity-0');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toast.classList.add('translate-y-20', 'opacity-0');
+        }, 2600);
+      }
+
+      // =========================================================================
+      // 8. BOOTSTRAP
+      // =========================================================================
+      window.addEventListener('load', () => {
+        buildFormatButtons();
+        buildLayoutButtons();
+        buildBgSwatches();
+        buildFilterButtons();
+        buildPollOptionsUI();
+        syncPollSlidersUI();
+        updateMergeControlsVisibility();
+        renderCanvas();
+      });
+    })();
+  </script>
+</body>
+</html>
